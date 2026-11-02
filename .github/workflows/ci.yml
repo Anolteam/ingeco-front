@@ -1,0 +1,137 @@
+name: Front CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: front-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests & coverage (>= 80%)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Uses `npm ci` once a package-lock.json is committed (recommended).
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: Run tests with coverage
+        run: npm run test:coverage
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: front-coverage
+          path: coverage/lcov.info
+
+  quality:
+    name: Lint, typecheck & build
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+  integration:
+    name: Integration (front + back, Playwright)
+    needs: [test, quality]
+    runs-on: ubuntu-latest
+    env:
+      BACK_REPO: Anolteam/ingeco-back
+    steps:
+      - name: Check the cross-repo token is configured
+        env:
+          BACK_REPO_TOKEN: ${{ secrets.BACK_REPO_TOKEN }}
+        run: |
+          if [ -z "$BACK_REPO_TOKEN" ]; then
+            echo "::error::Secret BACK_REPO_TOKEN is missing (fine-grained PAT with read access to Contents on $BACK_REPO)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      # Use the same branch name on the back repo when it exists, otherwise `dev`.
+      - name: Resolve back repository ref
+        id: back-ref
+        env:
+          BACK_REPO_TOKEN: ${{ secrets.BACK_REPO_TOKEN }}
+        run: |
+          BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          URL="https://x-access-token:${BACK_REPO_TOKEN}@github.com/${BACK_REPO}.git"
+          if git ls-remote --exit-code --heads "$URL" "$BRANCH" >/dev/null 2>&1; then
+            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=dev" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout back repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.BACK_REPO }}
+          ref: ${{ steps.back-ref.outputs.ref }}
+          token: ${{ secrets.BACK_REPO_TOKEN }}
+          path: back-repo
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: back-repo/requirements*.txt
+
+      - name: Install back dependencies
+        run: pip install -r back-repo/requirements.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install front dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run integration tests
+        run: npm run test:e2e
+        env:
+          BACK_DIR: back-repo
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/

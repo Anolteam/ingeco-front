@@ -23,7 +23,7 @@ front/
 ├── package.json
 ├── tailwind.config.js
 ├── tsconfig.json
-└── vite.config.ts      # Configuration Vite avec proxy /api vers FastAPI
+└── vite.config.ts      # Configuration Vite (proxy /api vers FastAPI) et Vitest
 ```
 
 ## Démarrage rapide
@@ -37,3 +37,32 @@ front/
    npm run dev
    ```
    L'application sera accessible sur [http://localhost:5173](http://localhost:5173). Les requêtes `/api/*` sont automatiquement redirigées vers le backend FastAPI (`http://127.0.0.1:8000`).
+3. **Qualité** (exécutée par la CI `.github/workflows/ci.yml` : tests/couverture d'abord, puis lint) :
+   ```bash
+   npm run test:coverage   # seuil minimum 80 %
+   npm run lint
+   npm run typecheck
+   npm run build
+   ```
+
+
+## Tests d'intégration (front + back)
+
+Les tests E2E Playwright sont dans `e2e/`. Ils démarrent le back FastAPI et le front Vite (via `playwright.config.ts`) puis pilotent un vrai navigateur (liste, création, suppression d'un projet, erreur API).
+
+En local (back venv activé, `npm install` déjà fait) :
+
+```bash
+npx playwright install chromium
+BACK_DIR=../back npm run test:e2e   # PowerShell : $env:BACK_DIR="../back"; npm run test:e2e
+```
+
+Variables : `BACK_DIR` (dossier du back, défaut `../back`), `BACK_PYTHON` (exécutable Python, défaut `python`).
+
+En CI, le job `integration` clone `Anolteam/ingeco-back` (même branche si elle existe, sinon `dev`).
+
+**Secret à ajouter dans ce repo** (*Settings → Secrets and variables → Actions*) :
+
+| Secret | Contenu |
+|---|---|
+| `BACK_REPO_TOKEN` | PAT fine-grained avec accès **Contents : Read** sur `Anolteam/ingeco-back` |
