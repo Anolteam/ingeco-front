@@ -1,83 +1,235 @@
-import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import App from './App'
-import { useProjects } from './hooks/useProjects'
-import type { Project } from './types/project'
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import App from './App';
+import { useAuth } from './hooks/useAuth';
+import { useOffers } from './hooks/useOffers';
+import type { Offer } from './types/offer';
 
-vi.mock('./hooks/useProjects', () => ({ useProjects: vi.fn() }))
+vi.mock('./hooks/useOffers', () => ({ useOffers: vi.fn() }));
+vi.mock('./hooks/useAuth', () => ({ useAuth: vi.fn() }));
 
-const project: Project = {
-  id: 'p1',
-  title: 'Projet existant',
-  status: 'active',
-  created_at: '2026-01-01T00:00:00Z',
-  updated_at: '2026-01-01T00:00:00Z',
-}
+const sampleOffer: Offer = {
+  id_offre: 1,
+  created_by: 1,
+  intitule_poste: 'Préparateur de commandes',
+  description: 'Poste en logistique à Saint-Denis.',
+  type_contrat: 'CDI',
+  nom_entreprise: 'LogiPlateforme 93',
+  localisation: 'Saint-Denis (93)',
+  salaire: '1 850 € brut',
+  niveau_etude_requis: 'Sans diplôme',
+  contact_recruteur: 'rh@logi93.fr',
+  date_publication: '2026-11-16',
+  statut: 'active',
+  tags: ['Logistique'],
+  updated_at: '2026-11-16T10:00:00Z',
+};
 
-const mockedUseProjects = vi.mocked(useProjects)
+const mockedUseOffers = vi.mocked(useOffers);
+const mockedUseAuth = vi.mocked(useAuth);
 
-const setup = (overrides: Partial<ReturnType<typeof useProjects>> = {}) => {
-  const addProject = vi.fn().mockResolvedValue(project)
-  const removeProject = vi.fn().mockResolvedValue(undefined)
-  mockedUseProjects.mockReturnValue({
-    projects: [project],
+const setup = (
+  overrides: Partial<ReturnType<typeof useOffers>> = {},
+  authOverrides: Partial<ReturnType<typeof useAuth>> = {},
+) => {
+  const addOffer = vi.fn().mockResolvedValue(sampleOffer);
+  const editOffer = vi.fn().mockResolvedValue(sampleOffer);
+  const removeOffer = vi.fn().mockResolvedValue(undefined);
+  mockedUseOffers.mockReturnValue({
+    offers: [sampleOffer],
     loading: false,
     error: null,
     refresh: vi.fn(),
-    addProject,
-    removeProject,
+    addOffer,
+    editOffer,
+    removeOffer,
     ...overrides,
-  })
-  return { addProject, removeProject }
-}
+  });
+
+  const login = vi.fn();
+  const register = vi.fn();
+  const logout = vi.fn();
+  const clearFeedback = vi.fn();
+  mockedUseAuth.mockReturnValue({
+    user: null,
+    token: null,
+    loading: false,
+    error: null,
+    successMessage: null,
+    login,
+    register,
+    logout,
+    clearFeedback,
+    ...authOverrides,
+  });
+
+  return { addOffer, editOffer, removeOffer, login, register, logout, clearFeedback };
+};
 
 describe('App', () => {
   beforeEach(() => {
-    mockedUseProjects.mockReset()
-  })
+    mockedUseOffers.mockReset();
+    mockedUseAuth.mockReset();
+  });
 
-  it('renders the header and the projects', () => {
-    setup()
-    render(<App />)
+  it('renders the INGECO CONNECT header and employment offers using JobListing', () => {
+    setup();
+    render(<App />);
 
-    expect(screen.getByRole('heading', { name: 'Ingeco Workspace' })).toBeInTheDocument()
-    expect(screen.getByText('Projet existant')).toBeInTheDocument()
-    expect(screen.queryByText(/Erreur API/)).not.toBeInTheDocument()
-  })
+    expect(screen.getByRole('heading', { name: 'INGECO CONNECT' })).toBeInTheDocument();
+    expect(screen.queryByText('Ingeco Workspace')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: "Offres d'emploi et d'insertion" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Préparateur de commandes')).toBeInTheDocument();
+    expect(screen.queryByText(/Erreur API/)).not.toBeInTheDocument();
+  });
 
   it('displays the API error when present', () => {
-    setup({ error: 'Boom' })
-    render(<App />)
+    setup({ error: 'Service indisponible' });
+    render(<App />);
 
-    expect(screen.getByText(/Erreur API/)).toBeInTheDocument()
-    expect(screen.getByText(/Boom/)).toBeInTheDocument()
-  })
+    expect(screen.getByText(/Erreur API/)).toBeInTheDocument();
+    expect(screen.getByText(/Service indisponible/)).toBeInTheDocument();
+  });
 
-  it('adds a project through the form', async () => {
-    const { addProject } = setup()
-    const user = userEvent.setup()
-    render(<App />)
+  it('allows an authenticated partner to create, edit, and delete an offer', async () => {
+    const { addOffer, editOffer, removeOffer } = setup(
+      {},
+      {
+        token: 'jwt-partner',
+        user: {
+          id_utilisateur: 1,
+          nom: 'Diallo',
+          prenom: 'Amina',
+          email: 'amina@example.com',
+          type_profil: 'partenaire',
+          date_creation: '2026-11-16',
+        },
+      },
+    );
+    const user = userEvent.setup();
+    render(<App />);
 
-    await user.type(screen.getByPlaceholderText('Ex: Refonte Dashboard'), 'Nouveau')
-    await user.click(screen.getByRole('button', { name: 'Créer le projet' }))
+    // Create offer
+    await user.click(screen.getByRole('button', { name: 'Publier une offre' }));
+    await user.type(screen.getByLabelText('Intitulé du poste'), 'Animateur numérique');
+    await user.type(screen.getByLabelText('Entreprise / Structure'), 'Espace 93');
+    await user.type(screen.getByLabelText('Localisation'), 'Bobigny (93)');
+    await user.type(screen.getByLabelText('Description'), 'Atelier insertion.');
+    await user.click(screen.getByRole('button', { name: "Publier l'offre" }));
 
     await waitFor(() =>
-      expect(addProject).toHaveBeenCalledWith({
-        title: 'Nouveau',
-        description: '',
-        status: 'active',
+      expect(addOffer).toHaveBeenCalledWith(
+        expect.objectContaining({
+          intitule_poste: 'Animateur numérique',
+          nom_entreprise: 'Espace 93',
+          localisation: 'Bobigny (93)',
+        }),
+        'jwt-partner',
+      ),
+    );
+
+    // Edit offer
+    await user.click(screen.getByRole('button', { name: 'Modifier Préparateur de commandes' }));
+    const titleInput = screen.getByLabelText('Intitulé du poste');
+    await user.clear(titleInput);
+    await user.type(titleInput, 'Préparateur confirmé');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer les modifications' }));
+
+    await waitFor(() =>
+      expect(editOffer).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ intitule_poste: 'Préparateur confirmé' }),
+        'jwt-partner',
+      ),
+    );
+
+    // Delete offer
+    await user.click(screen.getByRole('button', { name: 'Supprimer Préparateur de commandes' }));
+    expect(removeOffer).toHaveBeenCalledWith(1, 'jwt-partner');
+  });
+
+  it('opens the AuthSwitch view and returns to offers after login', async () => {
+    const { login, clearFeedback } = setup();
+    login.mockResolvedValue({
+      id_utilisateur: 1,
+      nom: 'Benali',
+      prenom: 'Karim',
+      email: 'karim@example.com',
+      type_profil: 'usager',
+      date_creation: '2026-11-16',
+    });
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: 'Connexion / Inscription' }));
+    expect(clearFeedback).toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Connexion' })).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Email de connexion'), 'karim@example.com');
+    await user.type(screen.getByLabelText('Mot de passe de connexion'), 'StrongPass123!');
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+
+    await waitFor(() =>
+      expect(login).toHaveBeenCalledWith({
+        email: 'karim@example.com',
+        mot_de_passe: 'StrongPass123!',
       }),
-    )
-  })
+    );
+    expect(screen.getByRole('heading', { name: 'INGECO CONNECT' })).toBeInTheDocument();
+  });
 
-  it('removes a project through the list', async () => {
-    const { removeProject } = setup()
-    const user = userEvent.setup()
-    render(<App />)
+  it('navigates back from auth view, registers, and supports logout when authenticated', async () => {
+    const { logout } = setup(
+      {},
+      {
+        user: {
+          id_utilisateur: 1,
+          nom: 'Benali',
+          prenom: 'Karim',
+          email: 'karim@example.com',
+          type_profil: 'usager',
+          date_creation: '2026-11-16',
+        },
+      },
+    );
+    const user = userEvent.setup();
+    const { rerender } = render(<App />);
 
-    await user.click(screen.getByRole('button', { name: 'Supprimer' }))
+    expect(screen.getByText('Karim Benali (usager)')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Déconnexion' }))
+    expect(logout).toHaveBeenCalled();
 
-    expect(removeProject).toHaveBeenCalledWith('p1')
-  })
-})
+    const { register, clearFeedback } = setup({}, { user: null });
+    rerender(<App />);
+
+    await user.click(screen.getByRole('button', { name: 'Connexion / Inscription' }));
+    await user.click(screen.getByRole('button', { name: 'Créer un compte' }));
+    expect(clearFeedback).toHaveBeenCalled();
+
+    register.mockResolvedValue({
+      id_utilisateur: 2,
+      nom: 'Diallo',
+      prenom: 'Amina',
+      email: 'amina@example.com',
+      type_profil: 'admin',
+      date_creation: '2026-11-16',
+    });
+    await user.type(screen.getByLabelText('Prénom'), 'Amina');
+    await user.type(screen.getByLabelText('Nom'), 'Diallo');
+    await user.type(screen.getByLabelText("Email d'inscription"), 'amina@example.com');
+    await user.type(screen.getByLabelText("Mot de passe d'inscription"), 'StrongPass123!');
+    await user.selectOptions(screen.getByLabelText('Type de profil'), 'admin');
+    await user.click(screen.getByRole('button', { name: "S'inscrire" }));
+    await waitFor(() =>
+      expect(register).toHaveBeenCalledWith(
+        expect.objectContaining({ type_profil: 'admin' }),
+      ),
+    );
+
+    await user.click(screen.getByRole('button', { name: "Retour aux offres d'emploi" }));
+    expect(screen.getByRole('heading', { name: 'INGECO CONNECT' })).toBeInTheDocument();
+  });
+});
