@@ -1,24 +1,112 @@
-import { useProjects } from './hooks/useProjects';
-import { ProjectForm } from './components/projects/ProjectForm';
-import { ProjectList } from './components/projects/ProjectList';
+import { useState } from 'react';
+import { AuthSwitch } from './components/ui/auth-switch';
+import { JobListing } from './components/ui/job-listing';
+import { useAuth } from './hooks/useAuth';
+import { useOffers } from './hooks/useOffers';
+
+type ActiveView = 'offers' | 'auth';
 
 export function App() {
-  const { projects, loading, error, addProject, removeProject } = useProjects();
+  const [activeView, setActiveView] = useState<ActiveView>('offers');
+  const { offers, loading, error, addOffer, editOffer, removeOffer } = useOffers();
+  const {
+    user,
+    token,
+    loading: authLoading,
+    error: authError,
+    successMessage: authSuccess,
+    login,
+    register,
+    logout,
+    clearFeedback,
+  } = useAuth();
+
+  const openAuthView = () => {
+    clearFeedback();
+    setActiveView('auth');
+  };
+
+  const openOffersView = () => {
+    clearFeedback();
+    setActiveView('offers');
+  };
+
+  if (activeView === 'auth') {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <nav
+          aria-label="Navigation authentification"
+          className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between"
+        >
+          <span className="font-bold text-slate-900 tracking-tight">INGECO CONNECT</span>
+          <button
+            type="button"
+            onClick={openOffersView}
+            className="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition"
+          >
+            Retour aux offres d&apos;emploi
+          </button>
+        </nav>
+
+        <div className="flex-1">
+          <AuthSwitch
+            loading={authLoading}
+            error={authError}
+            successMessage={authSuccess}
+            onLogin={async (credentials) => {
+              await login(credentials);
+              setActiveView('offers');
+            }}
+            onRegister={async (data) => {
+              await register(data);
+            }}
+            onModeChange={() => {
+              clearFeedback();
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-4xl mx-auto space-y-8">
+      <div className="max-w-5xl mx-auto space-y-8">
         <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-6 border-b border-slate-200">
           <div>
-            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Ingeco Workspace</h1>
+            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
+              INGECO CONNECT
+            </h1>
             <p className="text-sm text-slate-500 mt-1">
-              Stack FastAPI (Clean Architecture) + React Vite
+              Emploi &amp; Opportunités — Territoire de Seine-Saint-Denis (93)
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-teal-50 text-teal-700 border border-teal-200">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-brand-50 text-brand-700 border border-teal-200">
               API REST Connectée
             </span>
+            {user ? (
+              <>
+                <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
+                  {user.prenom} {user.nom} ({user.type_profil})
+                </span>
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 transition"
+                >
+                  Déconnexion
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={openAuthView}
+                className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 transition shadow-sm"
+              >
+                Connexion / Inscription
+              </button>
+            )}
           </div>
         </header>
 
@@ -28,19 +116,23 @@ export function App() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div className="md:col-span-1">
-            <ProjectForm onSubmit={async (data) => { await addProject(data); }} />
-          </div>
-          <div className="md:col-span-2 space-y-4">
-            <h3 className="text-lg font-semibold text-slate-800">Projets enregistrés</h3>
-            <ProjectList
-              projects={projects}
-              loading={loading}
-              onDelete={async (id) => { await removeProject(id); }}
-            />
-          </div>
-        </div>
+        <JobListing
+          offers={offers}
+          loading={loading}
+          currentUser={user}
+          onCreateOffer={async (dto) => {
+            if (!token) return;
+            await addOffer(dto, token);
+          }}
+          onUpdateOffer={async (id, dto) => {
+            if (!token) return;
+            await editOffer(id, dto, token);
+          }}
+          onDeleteOffer={async (id) => {
+            if (!token) return;
+            await removeOffer(id, token);
+          }}
+        />
       </div>
     </div>
   );
