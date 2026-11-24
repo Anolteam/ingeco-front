@@ -80,7 +80,7 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      # Use the same branch name on the back repo when it exists, otherwise `dev`.
+      # Resolve back ref: exact branch match, tag match (e.g. ING-25), or fallback to `dev`.
       - name: Resolve back repository ref
         id: back-ref
         env:
@@ -88,11 +88,44 @@ jobs:
         run: |
           BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
           URL="https://x-access-token:${BACK_REPO_TOKEN}@github.com/${BACK_REPO}.git"
-          if git ls-remote --exit-code --heads "$URL" "$BRANCH" >/dev/null 2>&1; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=dev" >> "$GITHUB_OUTPUT"
+
+          echo "Resolving back ref for branch: $BRANCH"
+          REMOTE_BRANCHES=$(git ls-remote --heads "$URL" 2>/dev/null | awk '{print $2}' | sed 's|^refs/heads/||')
+
+          REF=""
+          if [ -n "$REMOTE_BRANCHES" ]; then
+            if echo "$REMOTE_BRANCHES" | grep -Fxq "$BRANCH"; then
+              REF="$BRANCH"
+              echo "Matched exact branch: $REF"
+            else
+              TAG=$(echo "$BRANCH" | grep -oEi '[a-zA-Z]+-[0-9]+' | head -n 1 | tr '[:lower:]' '[:upper:]')
+              if [ -n "$TAG" ]; then
+                echo "Extracted ticket tag: $TAG"
+                EXACT_TAG_MATCH=$(echo "$REMOTE_BRANCHES" | grep -Fix "$TAG" | head -n 1 || true)
+                PREFIX_TAG_MATCH=$(echo "$REMOTE_BRANCHES" | grep -Ei "^${TAG}(/|-|_)" | head -n 1 || true)
+                CONTAINS_TAG_MATCH=$(echo "$REMOTE_BRANCHES" | grep -Fi "$TAG" | head -n 1 || true)
+
+                if [ -n "$EXACT_TAG_MATCH" ]; then
+                  REF="$EXACT_TAG_MATCH"
+                  echo "Matched remote branch by exact tag: $REF"
+                elif [ -n "$PREFIX_TAG_MATCH" ]; then
+                  REF="$PREFIX_TAG_MATCH"
+                  echo "Matched remote branch by prefix tag: $REF"
+                elif [ -n "$CONTAINS_TAG_MATCH" ]; then
+                  REF="$CONTAINS_TAG_MATCH"
+                  echo "Matched remote branch containing tag: $REF"
+                fi
+              fi
+            fi
           fi
+
+          if [ -z "$REF" ]; then
+            echo "No matching remote branch found; falling back to dev"
+            REF="dev"
+          fi
+
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "Selected back ref: $REF"
 
       - name: Checkout back repository
         uses: actions/checkout@v4

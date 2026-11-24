@@ -1,76 +1,115 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test';
 
-const uniqueTitle = (prefix: string) =>
-  `${prefix} ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+const uniqueText = (prefix: string) =>
+  `${prefix} ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
-const projectCard = (page: Page, title: string) =>
-  page.locator('div.bg-white').filter({ has: page.getByRole('heading', { name: title }) })
+test.describe('front <-> back integration (employment offers)', () => {
+  test('the offers API is reachable through the Vite proxy', async ({ request }) => {
+    const response = await request.get('/api/v1/offers');
 
-test.describe('front <-> back integration', () => {
-  test('the API is reachable through the Vite proxy', async ({ request }) => {
-    const response = await request.get('/api/v1/projects')
+    expect(response.ok()).toBeTruthy();
+    const body = await response.json();
+    expect(body.success).toBe(true);
+    expect(Array.isArray(body.data)).toBe(true);
+    expect(body.data.length).toBeGreaterThanOrEqual(3);
+  });
 
-    expect(response.ok()).toBeTruthy()
-    const body = await response.json()
-    expect(body.success).toBe(true)
-    expect(Array.isArray(body.data)).toBe(true)
-  })
-
-  test('displays the projects served by the backend', async ({ page }) => {
-    await page.goto('/')
-
-    await expect(page.getByRole('heading', { name: 'Ingeco Workspace' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Projet Ingeco Démo' })).toBeVisible()
-    await expect(page.getByText('Erreur API')).toHaveCount(0)
-  })
-
-  test('creates a project from the UI and persists it in the backend', async ({
+  test('displays the employment offers served by the backend with pagination', async ({
     page,
     request,
   }) => {
-    const title = uniqueTitle('Projet e2e')
-    await page.goto('/')
+    const apiBody = await (await request.get('/api/v1/offers')).json();
+    const totalOffers = apiBody.data.length;
 
-    await page.getByPlaceholder('Ex: Refonte Dashboard').fill(title)
-    await page.getByPlaceholder('Détails du projet...').fill('Créé par le test e2e')
-    await page.getByRole('button', { name: 'Créer le projet' }).click()
+    await page.goto('/');
 
-    await expect(page.getByRole('heading', { name: title })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'INGECO CONNECT' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: "Offres d'emploi et d'insertion" }),
+    ).toBeVisible();
+    await expect(page.getByText(new RegExp(`^${totalOffers} offres disponibles`))).toBeVisible();
+    await expect(page.locator('[data-slot="job-listing-card"]')).toHaveCount(
+      Math.min(10, totalOffers),
+    );
+    await expect(page.getByText('Erreur API')).toHaveCount(0);
 
-    const body = await (await request.get('/api/v1/projects')).json()
-    expect(body.data.map((project: { title: string }) => project.title)).toContain(title)
-  })
+    if (totalOffers > 10) {
+      await expect(page.locator('[data-slot="job-listing-pagination"]')).toBeVisible();
+      await page.getByRole('button', { name: 'Page suivante' }).click();
+      await expect(
+        page.getByText(`${totalOffers} offres disponibles — Page 2 sur ${Math.ceil(totalOffers / 10)}`),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'Page 1' }).click();
+      await expect(
+        page.getByText(`${totalOffers} offres disponibles — Page 1 sur ${Math.ceil(totalOffers / 10)}`),
+      ).toBeVisible();
+    }
+  });
 
-  test('deletes a project from the UI and removes it from the backend', async ({
+  test('partner can register, login, create, edit, and delete an offer', async ({
     page,
     request,
   }) => {
-    const title = uniqueTitle('Projet à supprimer')
-    const created = await request.post('/api/v1/projects', { data: { title } })
-    expect(created.status()).toBe(201)
-    const { id } = (await created.json()).data
+    const email = `partenaire.${Date.now()}@ingeco.fr`;
+    const initialTitle = uniqueText('Médiateur numérique');
+    const updatedTitle = uniqueText('Médiateur confirmé');
 
-    await page.goto('/')
-    await expect(page.getByRole('heading', { name: title })).toBeVisible()
-    await projectCard(page, title).getByRole('button', { name: 'Supprimer' }).click()
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Connexion / Inscription' }).click();
+    await page.getByRole('button', { name: 'Créer un compte' }).click();
 
-    await expect(page.getByRole('heading', { name: title })).toHaveCount(0)
-    const lookup = await request.get(`/api/v1/projects/${id}`)
-    expect(lookup.status()).toBe(404)
-  })
+    await page.getByLabel('Prénom', { exact: true }).fill('Amina');
+    await page.getByLabel('Nom', { exact: true }).fill('Diallo');
+    await page.getByLabel("Email d'inscription").fill(email);
+    await page.getByLabel("Mot de passe d'inscription").fill('StrongPass123!');
+    await page.getByLabel('Type de profil').selectOption('partenaire');
+    await page.getByLabel(/politique de confidentialité/i).check();
+    await page.getByRole('button', { name: "S'inscrire" }).click();
 
-  test('shows an error banner when the API is unavailable', async ({ page }) => {
-    await page.route('**/api/v1/projects', (route) =>
+    await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
+    await page.getByLabel('Email de connexion').fill(email);
+    await page.getByLabel('Mot de passe de connexion').fill('StrongPass123!');
+    await page.getByRole('button', { name: 'Se connecter' }).click();
+
+    await expect(page.getByText('Amina Diallo (partenaire)')).toBeVisible();
+    await page.getByRole('button', { name: 'Publier une offre' }).click();
+
+    await page.getByLabel('Intitulé du poste').fill(initialTitle);
+    await page.getByLabel('Entreprise / Structure').fill('Atelier 93');
+    await page.getByLabel('Localisation').fill('Bobigny (93)');
+    await page.getByLabel('Type de contrat', { exact: true }).selectOption('CDI');
+    await page.getByLabel('Description').fill('Accompagnement aux démarches numériques.');
+    await page.getByRole('button', { name: "Publier l'offre" }).click();
+
+    await expect(page.getByRole('heading', { name: initialTitle })).toBeVisible();
+
+    const listBody = await (await request.get('/api/v1/offers')).json();
+    expect(
+      listBody.data.map((offer: { intitule_poste: string }) => offer.intitule_poste),
+    ).toContain(initialTitle);
+
+    await page.getByRole('button', { name: `Modifier ${initialTitle}` }).click();
+    await page.getByLabel('Intitulé du poste').fill(updatedTitle);
+    await page.getByRole('button', { name: 'Enregistrer les modifications' }).click();
+
+    await expect(page.getByRole('heading', { name: updatedTitle })).toBeVisible();
+
+    await page.getByRole('button', { name: `Supprimer ${updatedTitle}` }).click();
+    await expect(page.getByRole('heading', { name: updatedTitle })).toHaveCount(0);
+  });
+
+  test('shows an error banner when the offers API is unavailable', async ({ page }) => {
+    await page.route('**/api/v1/offers', (route) =>
       route.fulfill({
         status: 500,
         contentType: 'application/json',
         body: JSON.stringify({ success: false, error: 'Service indisponible' }),
       }),
-    )
+    );
 
-    await page.goto('/')
+    await page.goto('/');
 
-    await expect(page.getByText('Erreur API')).toBeVisible()
-    await expect(page.getByText('Service indisponible')).toBeVisible()
-  })
-})
+    await expect(page.getByText('Erreur API')).toBeVisible();
+    await expect(page.getByText('Service indisponible')).toBeVisible();
+  });
+});
