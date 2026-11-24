@@ -63,6 +63,7 @@ test.describe('front <-> back integration (employment offers)', () => {
     await page.getByLabel("Email d'inscription").fill(email);
     await page.getByLabel("Mot de passe d'inscription").fill('StrongPass123!');
     await page.getByLabel('Type de profil').selectOption('partenaire');
+    await page.getByLabel(/politique de confidentialité/i).check();
     await page.getByRole('button', { name: "S'inscrire" }).click();
 
     await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();

@@ -1,9 +1,21 @@
 import { useState, type FormEvent } from 'react';
-import type { LoginCredentialsDTO, RegisterUserDTO, TypeProfil } from '../../types/auth';
+import type {
+  ForgotPasswordDTO,
+  ForgotPasswordResponse,
+  LoginCredentialsDTO,
+  RegisterUserDTO,
+  ResetPasswordDTO,
+  TypeProfil,
+} from '../../types/auth';
 
 export interface AuthSwitchProps {
   onLogin?: (credentials: LoginCredentialsDTO) => Promise<void> | void;
   onRegister?: (data: RegisterUserDTO) => Promise<void> | void;
+  onForgotPassword?: (
+    dto: ForgotPasswordDTO,
+  ) => Promise<ForgotPasswordResponse> | ForgotPasswordResponse | void;
+  onResetPassword?: (dto: ResetPasswordDTO) => Promise<void> | void;
+  onOpenPrivacyPolicy?: () => void;
   loading?: boolean;
   error?: string | null;
   successMessage?: string | null;
@@ -11,11 +23,16 @@ export interface AuthSwitchProps {
   onModeChange?: (isSignUp: boolean) => void;
 }
 
+type RecoveryStep = 'none' | 'forgot' | 'reset';
+
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function AuthSwitch({
   onLogin,
   onRegister,
+  onForgotPassword,
+  onResetPassword,
+  onOpenPrivacyPolicy,
   loading = false,
   error = null,
   successMessage = null,
@@ -23,30 +40,56 @@ export function AuthSwitch({
   onModeChange,
 }: AuthSwitchProps) {
   const [isSignUp, setIsSignUp] = useState(defaultSignUp);
+  const [recoveryStep, setRecoveryStep] = useState<RecoveryStep>('none');
   const [localError, setLocalError] = useState<string | null>(null);
+  const [localSuccess, setLocalSuccess] = useState<string | null>(null);
 
   // Sign-in form state
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+
+  // Password recovery state
+  const [recoveryEmail, setRecoveryEmail] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [resetPasswordValue, setResetPasswordValue] = useState('');
 
   // Sign-up form state
   const [prenom, setPrenom] = useState('');
   const [nom, setNom] = useState('');
   const [registerEmail, setRegisterEmail] = useState('');
   const [registerPassword, setRegisterPassword] = useState('');
-  const [typeProfil, setTypeProfil] = useState<TypeProfil>('usager');
+  const [typeProfil, setTypeProfil] = useState<Exclude<TypeProfil, 'admin'>>('usager');
+  const [consentementRgpd, setConsentementRgpd] = useState(false);
 
   const activeError = localError ?? error;
+  const activeSuccess = successMessage ?? localSuccess;
 
   const switchMode = (nextIsSignUp: boolean) => {
     setIsSignUp(nextIsSignUp);
+    setRecoveryStep('none');
     setLocalError(null);
+    setLocalSuccess(null);
     onModeChange?.(nextIsSignUp);
+  };
+
+  const openForgotFlow = () => {
+    setRecoveryStep('forgot');
+    setLocalError(null);
+    setLocalSuccess(null);
+    onModeChange?.(false);
+  };
+
+  const returnToLogin = () => {
+    setRecoveryStep('none');
+    setLocalError(null);
+    setLocalSuccess(null);
+    onModeChange?.(false);
   };
 
   const handleSignInSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLocalError(null);
+    setLocalSuccess(null);
 
     const normalizedEmail = loginEmail.trim().toLowerCase();
     if (!EMAIL_REGEX.test(normalizedEmail)) {
@@ -67,9 +110,82 @@ export function AuthSwitch({
     }
   };
 
+  const handleForgotSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLocalError(null);
+    setLocalSuccess(null);
+
+    const normalizedEmail = recoveryEmail.trim().toLowerCase();
+    if (!EMAIL_REGEX.test(normalizedEmail)) {
+      setLocalError('Veuillez saisir une adresse email valide.');
+      return;
+    }
+
+    if (onForgotPassword) {
+      try {
+        const response = await onForgotPassword({ email: normalizedEmail });
+        if (response?.reset_token) {
+          setResetToken(response.reset_token);
+          setLocalSuccess(
+            response.message || 'Un jeton de réinitialisation a été pré-rempli ci-dessous.',
+          );
+        } else {
+          setLocalSuccess(
+            response?.message ||
+              'Si un compte existe pour cet email, un jeton de réinitialisation a été généré.',
+          );
+        }
+        setRecoveryStep('reset');
+      } catch {
+        // Error state is handled by the parent / hook via the error prop
+      }
+    } else {
+      setRecoveryStep('reset');
+    }
+  };
+
+  const handleResetSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLocalError(null);
+    setLocalSuccess(null);
+
+    const trimmedToken = resetToken.trim();
+    if (!trimmedToken) {
+      setLocalError('Veuillez saisir le jeton de réinitialisation.');
+      return;
+    }
+    if (resetPasswordValue.length < 8) {
+      setLocalError('Le mot de passe doit contenir au moins 8 caractères.');
+      return;
+    }
+
+    if (onResetPassword) {
+      try {
+        await onResetPassword({
+          token: trimmedToken,
+          new_password: resetPasswordValue,
+        });
+        setResetToken('');
+        setResetPasswordValue('');
+        setRecoveryEmail('');
+        setLocalSuccess('Mot de passe réinitialisé avec succès. Vous pouvez vous connecter.');
+        setRecoveryStep('none');
+      } catch {
+        // Error state is handled by the parent / hook via the error prop
+      }
+    } else {
+      setResetToken('');
+      setResetPasswordValue('');
+      setRecoveryEmail('');
+      setLocalSuccess('Mot de passe réinitialisé avec succès. Vous pouvez vous connecter.');
+      setRecoveryStep('none');
+    }
+  };
+
   const handleSignUpSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLocalError(null);
+    setLocalSuccess(null);
 
     const trimmedPrenom = prenom.trim();
     const trimmedNom = nom.trim();
@@ -87,6 +203,12 @@ export function AuthSwitch({
       setLocalError('Le mot de passe doit contenir au moins 8 caractères.');
       return;
     }
+    if (!consentementRgpd) {
+      setLocalError(
+        'Vous devez accepter la politique de confidentialité (RGPD) pour créer un compte.',
+      );
+      return;
+    }
 
     if (onRegister) {
       try {
@@ -96,8 +218,11 @@ export function AuthSwitch({
           email: normalizedEmail,
           mot_de_passe: registerPassword,
           type_profil: typeProfil,
+          consentement_rgpd: consentementRgpd,
         });
         setRegisterPassword('');
+        setConsentementRgpd(false);
+        setRecoveryStep('none');
         setIsSignUp(false);
         onModeChange?.(false);
       } catch {
@@ -105,6 +230,20 @@ export function AuthSwitch({
       }
     }
   };
+
+  const signInFormTitle =
+    recoveryStep === 'forgot'
+      ? 'Mot de passe oublié'
+      : recoveryStep === 'reset'
+        ? 'Réinitialiser le mot de passe'
+        : 'Connexion';
+
+  const handleLeftFormSubmit =
+    recoveryStep === 'forgot'
+      ? handleForgotSubmit
+      : recoveryStep === 'reset'
+        ? handleResetSubmit
+        : handleSignInSubmit;
 
   return (
     <div className="auth-switch">
@@ -260,8 +399,71 @@ export function AuthSwitch({
           gap: 10px;
         }
 
+        .auth-switch .rgpd-field {
+          max-width: 380px;
+          width: 100%;
+          margin: 6px 0 4px;
+          padding: 0 6px;
+          display: flex;
+          align-items: flex-start;
+          gap: 10px;
+          font-size: 0.85rem;
+          line-height: 1.35;
+          color: #334155;
+        }
+
+        .auth-switch .rgpd-field input[type='checkbox'] {
+          margin-top: 2px;
+          width: 16px;
+          height: 16px;
+          flex-shrink: 0;
+          accent-color: #667eea;
+          cursor: pointer;
+        }
+
+        .auth-switch .rgpd-field label {
+          cursor: pointer;
+        }
+
+        .auth-switch .text-link-btn {
+          background: none;
+          border: none;
+          padding: 2px 4px;
+          color: #4f46e5;
+          font-size: 0.85rem;
+          font-weight: 600;
+          text-decoration: underline;
+          cursor: pointer;
+          border-radius: 4px;
+        }
+
+        .auth-switch .rgpd-field .text-link-btn {
+          padding: 0;
+          font-size: inherit;
+          text-align: left;
+        }
+
+        .auth-switch .text-link-btn:hover {
+          color: #3730a3;
+        }
+
+        .auth-switch .text-link-btn:focus-visible {
+          outline: 2px solid #4f46e5;
+          outline-offset: 2px;
+        }
+
+        .auth-switch .recovery-actions {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 12px;
+          margin: 4px 0 6px;
+        }
+
         .auth-switch .auth-btn {
-          width: 170px;
+          min-width: 170px;
+          width: auto;
+          padding: 0 24px;
           background-color: #667eea;
           border: none;
           outline: none;
@@ -541,12 +743,12 @@ export function AuthSwitch({
           <div className="signin-signup">
             <form
               className="sign-in-form"
-              onSubmit={handleSignInSubmit}
+              onSubmit={handleLeftFormSubmit}
               noValidate
               aria-hidden={isSignUp}
               inert={isSignUp}
             >
-              <h2 className="title">Connexion</h2>
+              <h2 className="title">{signInFormTitle}</h2>
 
               {!isSignUp && activeError && (
                 <div className="feedback-banner feedback-error" role="alert">
@@ -554,56 +756,157 @@ export function AuthSwitch({
                 </div>
               )}
 
-              {!isSignUp && successMessage && !activeError && (
+              {!isSignUp && activeSuccess && !activeError && (
                 <div className="feedback-banner feedback-success" role="status" aria-live="polite">
-                  {successMessage}
+                  {activeSuccess}
                 </div>
               )}
 
-              <div className="input-field">
-                <span className="input-icon" aria-hidden="true">
-                  <MailIcon />
-                </span>
-                <label htmlFor="signin-email" className="sr-only">
-                  Email de connexion
-                </label>
-                <input
-                  id="signin-email"
-                  type="email"
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="Email"
-                  autoComplete="email"
-                  required
-                />
-              </div>
+              {recoveryStep === 'none' && (
+                <>
+                  <div className="input-field">
+                    <span className="input-icon" aria-hidden="true">
+                      <MailIcon />
+                    </span>
+                    <label htmlFor="signin-email" className="sr-only">
+                      Email de connexion
+                    </label>
+                    <input
+                      id="signin-email"
+                      type="email"
+                      value={loginEmail}
+                      onChange={(e) => setLoginEmail(e.target.value)}
+                      placeholder="Email"
+                      autoComplete="email"
+                      required
+                    />
+                  </div>
 
-              <div className="input-field">
-                <span className="input-icon" aria-hidden="true">
-                  <LockIcon />
-                </span>
-                <label htmlFor="signin-password" className="sr-only">
-                  Mot de passe de connexion
-                </label>
-                <input
-                  id="signin-password"
-                  type="password"
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  placeholder="Mot de passe"
-                  autoComplete="current-password"
-                  required
-                />
-              </div>
+                  <div className="input-field">
+                    <span className="input-icon" aria-hidden="true">
+                      <LockIcon />
+                    </span>
+                    <label htmlFor="signin-password" className="sr-only">
+                      Mot de passe de connexion
+                    </label>
+                    <input
+                      id="signin-password"
+                      type="password"
+                      value={loginPassword}
+                      onChange={(e) => setLoginPassword(e.target.value)}
+                      placeholder="Mot de passe"
+                      autoComplete="current-password"
+                      required
+                    />
+                  </div>
 
-              <button type="submit" className="auth-btn" disabled={loading}>
-                {loading ? 'Connexion...' : 'Se connecter'}
-              </button>
+                  <button type="button" className="text-link-btn" onClick={openForgotFlow}>
+                    Mot de passe oublié ?
+                  </button>
 
-              <p className="social-text">Ou se connecter avec</p>
-              <div className="social-media">
-                <SocialIcons mode="connexion" />
-              </div>
+                  <button type="submit" className="auth-btn" disabled={loading}>
+                    {loading ? 'Connexion...' : 'Se connecter'}
+                  </button>
+
+                  <p className="social-text">Ou se connecter avec</p>
+                  <div className="social-media">
+                    <SocialIcons mode="connexion" />
+                  </div>
+                </>
+              )}
+
+              {recoveryStep === 'forgot' && (
+                <>
+                  <div className="input-field">
+                    <span className="input-icon" aria-hidden="true">
+                      <MailIcon />
+                    </span>
+                    <label htmlFor="forgot-email" className="sr-only">
+                      Email de récupération
+                    </label>
+                    <input
+                      id="forgot-email"
+                      type="email"
+                      value={recoveryEmail}
+                      onChange={(e) => setRecoveryEmail(e.target.value)}
+                      placeholder="Email de votre compte"
+                      autoComplete="email"
+                      required
+                    />
+                  </div>
+
+                  <button type="submit" className="auth-btn" disabled={loading}>
+                    {loading ? 'Envoi...' : 'Recevoir un jeton'}
+                  </button>
+
+                  <div className="recovery-actions">
+                    <button
+                      type="button"
+                      className="text-link-btn"
+                      onClick={() => {
+                        setLocalError(null);
+                        setLocalSuccess(null);
+                        setRecoveryStep('reset');
+                      }}
+                    >
+                      J&apos;ai déjà un jeton
+                    </button>
+                    <button type="button" className="text-link-btn" onClick={returnToLogin}>
+                      Retour à la connexion
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {recoveryStep === 'reset' && (
+                <>
+                  <div className="input-field">
+                    <span className="input-icon" aria-hidden="true">
+                      <KeyIcon />
+                    </span>
+                    <label htmlFor="reset-token" className="sr-only">
+                      Jeton de réinitialisation
+                    </label>
+                    <input
+                      id="reset-token"
+                      type="text"
+                      value={resetToken}
+                      onChange={(e) => setResetToken(e.target.value)}
+                      placeholder="Jeton de réinitialisation"
+                      autoComplete="one-time-code"
+                      required
+                    />
+                  </div>
+
+                  <div className="input-field">
+                    <span className="input-icon" aria-hidden="true">
+                      <LockIcon />
+                    </span>
+                    <label htmlFor="reset-password" className="sr-only">
+                      Nouveau mot de passe
+                    </label>
+                    <input
+                      id="reset-password"
+                      type="password"
+                      value={resetPasswordValue}
+                      onChange={(e) => setResetPasswordValue(e.target.value)}
+                      placeholder="Nouveau mot de passe (8 car. min.)"
+                      autoComplete="new-password"
+                      required
+                    />
+                  </div>
+
+                  <button type="submit" className="auth-btn" disabled={loading}>
+                    {loading ? 'Réinitialisation...' : 'Réinitialiser le mot de passe'}
+                  </button>
+
+                  <div className="recovery-actions">
+                    <button type="button" className="text-link-btn" onClick={returnToLogin}>
+                      Retour à la connexion
+                    </button>
+                  </div>
+                </>
+              )}
             </form>
 
             <form
@@ -621,9 +924,9 @@ export function AuthSwitch({
                 </div>
               )}
 
-              {isSignUp && successMessage && !activeError && (
+              {isSignUp && activeSuccess && !activeError && (
                 <div className="feedback-banner feedback-success" role="status" aria-live="polite">
-                  {successMessage}
+                  {activeSuccess}
                 </div>
               )}
 
@@ -711,13 +1014,35 @@ export function AuthSwitch({
                 <select
                   id="signup-profil"
                   value={typeProfil}
-                  onChange={(e) => setTypeProfil(e.target.value as TypeProfil)}
+                  onChange={(e) =>
+                    setTypeProfil(e.target.value as Exclude<TypeProfil, 'admin'>)
+                  }
                 >
                   <option value="usager">Usager</option>
                   <option value="chauffeur">Chauffeur</option>
                   <option value="partenaire">Partenaire</option>
-                  <option value="admin">Administrateur</option>
                 </select>
+              </div>
+
+              <div className="rgpd-field">
+                <input
+                  id="signup-rgpd"
+                  type="checkbox"
+                  checked={consentementRgpd}
+                  onChange={(e) => setConsentementRgpd(e.target.checked)}
+                  aria-label="J'accepte la politique de confidentialité (RGPD)"
+                  required
+                />
+                <span>
+                  <label htmlFor="signup-rgpd">J&apos;accepte la </label>
+                  <button
+                    type="button"
+                    className="text-link-btn"
+                    onClick={() => onOpenPrivacyPolicy?.()}
+                  >
+                    politique de confidentialité (RGPD)
+                  </button>
+                </span>
               </div>
 
               <button type="submit" className="auth-btn" disabled={loading}>
@@ -843,6 +1168,26 @@ function BadgeIcon() {
       <circle cx="9" cy="12" r="2" />
       <path d="M15 10h3" />
       <path d="M15 14h3" />
+    </svg>
+  );
+}
+
+function KeyIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="7.5" cy="15.5" r="5.5" />
+      <path d="m21 2-9.6 9.6" />
+      <path d="m15.5 7.5 3 3L22 7l-3-3" />
     </svg>
   );
 }

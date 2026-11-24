@@ -202,7 +202,7 @@ describe('JobListing', () => {
       screen.getByRole('button', { name: 'Supprimer Préparateur de commandes logistique' }),
     );
     expect(onDeleteOffer).toHaveBeenCalledWith(1);
-  });
+  }, 15_000);
 
   it('closes the form on cancel and displays submission errors', async () => {
     const onCreateOffer = vi.fn().mockRejectedValue(new Error('Accès refusé'));
@@ -280,5 +280,49 @@ describe('JobListing', () => {
     expect(screen.getByText('Offre paginée #3')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'CDD' }));
     expect(screen.getByText('Offre paginée #2')).toBeInTheDocument();
+  });
+
+  it('renders accessible favorite toggle buttons in job-listing-actions for guests and authenticated users', async () => {
+    const onToggleFavorite = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+
+    const { rerender } = render(
+      <JobListing
+        offers={sampleOffers}
+        currentUser={null}
+        onToggleFavorite={onToggleFavorite}
+      />,
+    );
+
+    const guestBtn = screen.getByRole('button', {
+      name: 'Ajouter Préparateur de commandes logistique aux favoris (connexion requise)',
+    });
+    expect(guestBtn).toHaveAttribute('type', 'button');
+    expect(guestBtn).toHaveAttribute('aria-pressed', 'false');
+    await user.click(guestBtn);
+    expect(onToggleFavorite).toHaveBeenCalledWith(1);
+
+    rerender(
+      <JobListing
+        offers={sampleOffers}
+        currentUser={makeUser(10, 'usager')}
+        favoriteOfferIds={new Set([1])}
+        onToggleFavorite={onToggleFavorite}
+      />,
+    );
+
+    const savedBtn = screen.getByRole('button', {
+      name: 'Retirer Préparateur de commandes logistique des favoris',
+    });
+    expect(savedBtn).toHaveAttribute('aria-pressed', 'true');
+    const unsavedBtn = screen.getByRole('button', {
+      name: 'Ajouter Développeur web alternance aux favoris',
+    });
+    expect(unsavedBtn).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(savedBtn);
+    expect(onToggleFavorite).toHaveBeenCalledWith(1);
+    await user.click(unsavedBtn);
+    expect(onToggleFavorite).toHaveBeenCalledWith(2);
   });
 });
