@@ -88,7 +88,15 @@ describe('AuthSwitch', () => {
 
     await user.clear(screen.getByLabelText("Mot de passe d'inscription"));
     await user.type(screen.getByLabelText("Mot de passe d'inscription"), 'StrongPass123!');
+    expect(screen.queryByRole('option', { name: /Administrateur/i })).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Type de profil'), 'chauffeur');
+    await user.click(screen.getByRole('button', { name: "S'inscrire" }));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Vous devez accepter la politique de confidentialité (RGPD) pour créer un compte.',
+    );
+    expect(onRegister).not.toHaveBeenCalled();
+
+    await user.click(screen.getByLabelText(/politique de confidentialité/i));
     await user.click(screen.getByRole('button', { name: "S'inscrire" }));
 
     await waitFor(() =>
@@ -98,6 +106,7 @@ describe('AuthSwitch', () => {
         email: 'karim@example.com',
         mot_de_passe: 'StrongPass123!',
         type_profil: 'chauffeur',
+        consentement_rgpd: true,
       }),
     );
   });

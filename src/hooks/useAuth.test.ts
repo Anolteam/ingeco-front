@@ -123,6 +123,7 @@ describe('useAuth', () => {
         email: 'karim.benali@example.com',
         mot_de_passe: 'StrongPass123!',
         type_profil: 'usager',
+        consentement_rgpd: true,
       });
       expect(created).toEqual(sampleUser);
     });
@@ -142,6 +143,7 @@ describe('useAuth', () => {
           prenom: 'Karim',
           email: 'karim.benali@example.com',
           mot_de_passe: 'StrongPass123!',
+          consentement_rgpd: true,
         }),
       ).rejects.toThrow('Email already registered');
     });

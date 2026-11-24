@@ -34,8 +34,9 @@ export interface RegisterUserDTO {
   prenom: string;
   email: string;
   telephone?: string;
-  type_profil?: TypeProfil;
+  type_profil?: Exclude<TypeProfil, 'admin'>;
   mot_de_passe: string;
+  consentement_rgpd: boolean;
   usager_profile?: UsagerProfile;
   chauffeur_profile?: ChauffeurProfile;
 }
