@@ -77,4 +77,19 @@ describe('formationService API contract', () => {
       });
     }
   });
+
+  it('reads and withdraws the current account request using only the formation ID and bearer token', async () => {
+    client.mockResolvedValueOnce({ success: true, data: null });
+    await expect(formationService.getMyPreinscription(3, 'jwt')).resolves.toBeNull();
+    expect(client).toHaveBeenLastCalledWith('/formations/3/ma-preinscription', { headers: { Authorization: 'Bearer jwt' } });
+    const withdrawn = { id_preinscription: 7, statut: 'retiree' };
+    client.mockResolvedValueOnce({ success: true, data: withdrawn });
+    await expect(formationService.withdrawPreinscription(3, 'jwt')).resolves.toEqual(withdrawn);
+    expect(client).toHaveBeenLastCalledWith('/formations/3/ma-preinscription', { method: 'DELETE', headers: { Authorization: 'Bearer jwt' } });
+  });
+
+  it.each(['refusee', 'retiree'] as const)('passes the %s administration filter to the API', async (statut) => {
+    await formationService.getPreinscriptions('jwt', { statut });
+    expect(client).toHaveBeenLastCalledWith(`/formations/preinscriptions?statut=${statut}`, { headers: { Authorization: 'Bearer jwt' } });
+  });
 });

@@ -44,12 +44,14 @@ export interface Preinscription extends PreinscriptionInput {
   updated_at: string;
 }
 
-export type StatutPreinscription = 'nouvelle' | 'en_cours' | 'traitee';
+export type StatutPreinscription = 'nouvelle' | 'en_cours' | 'traitee' | 'refusee' | 'retiree';
 
 export const PREINSCRIPTION_STATUTS: Record<StatutPreinscription, string> = {
   nouvelle: 'Nouvelle',
   en_cours: 'En cours',
   traitee: 'Traitée',
+  refusee: 'Refusée',
+  retiree: 'Retirée',
 };
 
 export interface PreinscriptionAdmin extends Preinscription {
@@ -62,6 +64,6 @@ export interface PreinscriptionFilters {
 }
 
 export interface PreinscriptionUpdate {
-  statut?: StatutPreinscription;
+  statut?: Exclude<StatutPreinscription, 'retiree'>;
   note_interne?: string | null;
 }

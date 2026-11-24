@@ -26,6 +26,23 @@ async function openFormations(page: Page) {
   await expect(page.getByRole('heading', { name: 'Formation — Potentiel Réussite' })).toBeVisible();
 }
 
+async function loginFormationAccount(page: Page, credentials: { email: string; mot_de_passe: string }) {
+  await openFormations(page);
+  await page.getByRole('button', { name: 'Connexion / Inscription' }).click();
+  await page.getByLabel('Email de connexion').fill(credentials.email);
+  await page.getByLabel('Mot de passe de connexion').fill(credentials.mot_de_passe);
+  await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Formation — Potentiel Réussite' })).toBeVisible();
+}
+
+async function createActionFormation(request: APIRequestContext, headers: Record<string, string>) {
+  const response = await request.post('/api/v1/formations', {
+    headers, data: { ...formationPayload, titre: `Formation actions ${unique()}` },
+  });
+  expect(response.status()).toBe(201);
+  return (await response.json()).data as { id_formation: number; titre: string };
+}
+
 test('public catalogue, account-linked preinscription and admin processing work together', async ({ page, request }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -104,9 +121,12 @@ test('public catalogue, account-linked preinscription and admin processing work 
   expect(submitted.headers()['authorization']).toMatch(/^Bearer /);
   expect(Object.keys(submitted.postDataJSON()).sort()).toEqual(['email', 'message', 'nom', 'prenom', 'telephone']);
   await expect(page.getByRole('status')).toContainText('Votre demande de préinscription a bien été envoyée. Elle ne confirme pas votre admission.');
-  await detail.getByLabel('Email', { exact: true }).fill(`different-${unique()}@example.com`);
-  await detail.getByRole('button', { name: 'Envoyer ma préinscription' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Vous avez déjà envoyé une demande pour cette formation.');
+  await expect(detail.getByText('Demande déjà envoyée')).toBeVisible();
+  await expect(detail.getByRole('button', { name: 'Envoyer ma préinscription' })).toHaveCount(0);
+  const duplicate = await request.post(`/api/v1/formations/${formation.id_formation}/preinscriptions`, {
+    headers: member.headers, data: { nom: 'Dupont', prenom: 'Alex', email: `different-${unique()}@example.com` },
+  });
+  expect(duplicate.status()).toBe(409);
   await expect(page.getByText(/Note interne/)).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Déconnexion' }).click();
@@ -146,7 +166,7 @@ test('public catalogue, account-linked preinscription and admin processing work 
   await page.getByRole('button', { name: 'Charger les préinscriptions' }).click();
   await expect(page.getByText(applicantEmail)).toBeVisible();
   await page.getByRole('button', { name: `Supprimer ${updatedTitle}`, exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('HTTP 409');
+  await expect(page.getByRole('alert')).toContainText('conflit');
   await expect(page.getByRole('heading', { name: updatedTitle, exact: true })).toBeVisible();
 
   // A formation with no preinscriptions can be removed through the UI.
@@ -204,4 +224,161 @@ test('protected formation routes enforce anonymous and non-admin permissions and
   await expect(page.getByRole('button', { name: 'Ajouter une formation' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Préinscriptions reçues' })).toHaveCount(0);
   await request.delete(`/api/v1/formations/${id}`, { headers: admin.headers });
+});
+
+test('withdrawal is confirmed, preserves history and permits resubmission without leaking between accounts', async ({ page, request }) => {
+  const admin = await account(request);
+  const member = await account(request, 'usager');
+  const other = await account(request, 'usager');
+  const formation = await createActionFormation(request, admin.headers);
+  const endpoint = `/api/v1/formations/${formation.id_formation}/ma-preinscription`;
+  const data = { nom: 'Test', prenom: 'Camille', email: member.email };
+  expect((await request.get(endpoint)).status()).toBe(401);
+  expect((await request.delete(endpoint)).status()).toBe(401);
+  expect((await (await request.get(endpoint, { headers: member.headers })).json()).data).toBeNull();
+  const submitted = await request.post(`/api/v1/formations/${formation.id_formation}/preinscriptions`, { headers: member.headers, data });
+  expect(submitted.status()).toBe(201);
+  const original = (await submitted.json()).data;
+  await loginFormationAccount(page, member);
+  let deletes = 0;
+  page.on('request', (req) => {
+    if (req.method() === 'DELETE' && new URL(req.url()).pathname === endpoint) deletes++;
+  });
+  await page.getByRole('button', { name: `Voir ${formation.titre}` }).click();
+  const detail = page.getByRole('region', { name: 'Détail de la formation' });
+  await expect(detail.getByText('Demande déjà envoyée', { exact: true })).toBeVisible();
+  await expect(detail.getByRole('button', { name: 'Envoyer ma préinscription' })).toHaveCount(0);
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await detail.getByRole('button', { name: 'Retirer ma demande' }).click();
+  expect(deletes).toBe(0);
+  await expect(detail.getByText('Demande déjà envoyée', { exact: true })).toBeVisible();
+  page.once('dialog', (dialog) => dialog.accept());
+  const [withdrawal] = await Promise.all([
+    page.waitForRequest((req) => req.method() === 'DELETE' && new URL(req.url()).pathname === endpoint),
+    detail.getByRole('button', { name: 'Retirer ma demande' }).click(),
+  ]);
+  expect(withdrawal.postData()).toBeNull();
+  expect(new URL(withdrawal.url()).search).toBe('');
+  expect(withdrawal.headers()['authorization']).toMatch(/^Bearer /);
+  await expect(detail.getByText('Votre demande a été retirée.')).toBeVisible();
+  await expect(detail.getByText('Demande retirée', { exact: true })).toBeVisible();
+  await detail.getByRole('button', { name: 'Envoyer ma préinscription' }).click();
+  await expect(detail.getByText('Demande déjà envoyée', { exact: true })).toBeVisible();
+  const history = (await (await request.get(`/api/v1/formations/preinscriptions?formation_id=${formation.id_formation}`, { headers: admin.headers })).json()).data;
+  expect(history).toHaveLength(2);
+  expect(history.find((item: { id_preinscription: number }) => item.id_preinscription === original.id_preinscription).statut).toBe('retiree');
+  const latest = history.find((item: { statut: string }) => item.statut === 'nouvelle');
+  expect(latest.id_preinscription).not.toBe(original.id_preinscription);
+  expect((await request.patch(`/api/v1/formations/preinscriptions/${latest.id_preinscription}`, {
+    headers: admin.headers, data: { statut: 'en_cours' },
+  })).status()).toBe(200);
+  await detail.getByRole('button', { name: 'Fermer la fiche' }).click();
+  await page.getByRole('button', { name: `Voir ${formation.titre}` }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await detail.getByRole('button', { name: 'Retirer ma demande' }).click();
+  await expect(detail.getByText('Votre demande a été retirée.')).toBeVisible();
+  const mine = (await (await request.get(endpoint, { headers: member.headers })).json()).data;
+  expect(mine.statut).toBe('retiree');
+  expect(mine).not.toHaveProperty('note_interne');
+  expect((await (await request.get(endpoint, { headers: other.headers })).json()).data).toBeNull();
+  await page.getByRole('button', { name: 'Déconnexion' }).click();
+  await expect(detail.getByText('Demande retirée', { exact: true })).toHaveCount(0);
+  await expect(detail.getByRole('button', { name: 'Se connecter pour se préinscrire' })).toBeVisible();
+  await loginFormationAccount(page, other);
+  await page.getByRole('button', { name: `Voir ${formation.titre}` }).click();
+  await expect(detail.getByLabel('Email', { exact: true })).toHaveValue(other.email);
+  await expect(detail.getByRole('button', { name: 'Retirer ma demande' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Mon espace personnel', exact: true })).toHaveCount(0);
+});
+
+test('admin can refuse without a note, while withdrawn requests only allow internal-note edits', async ({ page, request }) => {
+  const admin = await account(request);
+  const member = await account(request, 'usager');
+  const withdrawnMember = await account(request, 'usager');
+  const formation = await createActionFormation(request, admin.headers);
+  const createFor = async (person: typeof member) => {
+    const response = await request.post(`/api/v1/formations/${formation.id_formation}/preinscriptions`, {
+      headers: person.headers, data: { nom: 'Test', prenom: 'Camille', email: person.email },
+    });
+    expect(response.status()).toBe(201);
+    return (await response.json()).data;
+  };
+  const pending = await createFor(member);
+  const withdrawn = await createFor(withdrawnMember);
+  expect((await request.delete(`/api/v1/formations/${formation.id_formation}/ma-preinscription`, { headers: withdrawnMember.headers })).status()).toBe(200);
+  await loginFormationAccount(page, admin);
+  await page.getByLabel('Identifiant de formation (facultatif)').fill(String(formation.id_formation));
+  await page.getByRole('button', { name: 'Charger les préinscriptions' }).click();
+  const row = page.getByRole('article', { name: `Demande #${pending.id_preinscription}` });
+  await expect(row).toContainText('Statut : Nouvelle');
+  await expect(row.getByLabel(/Statut de la demande/).getByRole('option', { name: 'Retirée' })).toHaveCount(0);
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await row.getByRole('button', { name: 'Refuser la demande' }).click();
+  await expect(row).toContainText('Statut : Nouvelle');
+  page.once('dialog', (dialog) => dialog.accept());
+  const [refusal] = await Promise.all([
+    page.waitForRequest((req) => req.method() === 'PATCH' && req.url().endsWith(`/preinscriptions/${pending.id_preinscription}`)),
+    row.getByRole('button', { name: 'Refuser la demande' }).click(),
+  ]);
+  expect(refusal.postDataJSON()).toEqual({ statut: 'refusee' });
+  await expect(row).toContainText('Statut : Refusée');
+  await expect(row.getByLabel(/Note interne/)).toHaveValue('');
+  await page.getByLabel('Statut des demandes').selectOption('refusee');
+  await page.getByRole('button', { name: 'Charger les préinscriptions' }).click();
+  await expect(row).toBeVisible();
+  await page.getByLabel('Statut des demandes').selectOption('retiree');
+  await page.getByRole('button', { name: 'Charger les préinscriptions' }).click();
+  const historyRow = page.getByRole('article', { name: `Demande #${withdrawn.id_preinscription}` });
+  await expect(historyRow).toContainText('Statut : Retirée');
+  await expect(historyRow.getByLabel(/Statut de la demande/)).toHaveCount(0);
+  await expect(historyRow.getByRole('button', { name: 'Refuser la demande' })).toHaveCount(0);
+  await historyRow.getByLabel(/Note interne/).fill('Retrait enregistré dans l’historique.');
+  const [noteEdit] = await Promise.all([
+    page.waitForRequest((req) => req.method() === 'PATCH' && req.url().endsWith(`/preinscriptions/${withdrawn.id_preinscription}`)),
+    historyRow.getByRole('button', { name: 'Enregistrer la demande' }).click(),
+  ]);
+  expect(noteEdit.postDataJSON()).toEqual({ note_interne: 'Retrait enregistré dans l’historique.' });
+  await expect(historyRow.getByRole('button', { name: 'Enregistrer la demande' })).toBeDisabled();
+  expect((await request.patch(`/api/v1/formations/preinscriptions/${withdrawn.id_preinscription}`, {
+    headers: admin.headers, data: { statut: 'en_cours' },
+  })).status()).toBe(409);
+  await page.getByRole('button', { name: 'Déconnexion' }).click();
+  await loginFormationAccount(page, member);
+  await page.getByRole('button', { name: `Voir ${formation.titre}` }).click();
+  const detail = page.getByRole('region', { name: 'Détail de la formation' });
+  await expect(detail.getByText('Demande refusée', { exact: true })).toBeVisible();
+  await expect(detail.getByRole('button', { name: 'Envoyer ma préinscription' })).toHaveCount(0);
+  await expect(detail.getByRole('button', { name: 'Retirer ma demande' })).toHaveCount(0);
+  await expect(page.getByText('Retrait enregistré dans l’historique.')).toHaveCount(0);
+  expect((await request.post(`/api/v1/formations/${formation.id_formation}/preinscriptions`, {
+    headers: member.headers, data: { nom: 'Test', prenom: 'Camille', email: member.email },
+  })).status()).toBe(409);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: 'test-results/formation-refused-mobile.png', fullPage: true });
+});
+
+test('a withdrawal conflict reloads the final state instead of restoring a submission form', async ({ page, request }) => {
+  const admin = await account(request);
+  const member = await account(request, 'usager');
+  const formation = await createActionFormation(request, admin.headers);
+  const submitted = await request.post(`/api/v1/formations/${formation.id_formation}/preinscriptions`, {
+    headers: member.headers, data: { nom: 'Test', prenom: 'Camille', email: member.email },
+  });
+  expect(submitted.status()).toBe(201);
+  const original = (await submitted.json()).data;
+  await loginFormationAccount(page, member);
+  await page.getByRole('button', { name: `Voir ${formation.titre}` }).click();
+  const detail = page.getByRole('region', { name: 'Détail de la formation' });
+  await expect(detail.getByRole('button', { name: 'Retirer ma demande' })).toBeVisible();
+  expect((await request.patch(`/api/v1/formations/preinscriptions/${original.id_preinscription}`, {
+    headers: admin.headers, data: { statut: 'traitee' },
+  })).status()).toBe(200);
+  page.once('dialog', (dialog) => dialog.accept());
+  await detail.getByRole('button', { name: 'Retirer ma demande' }).click();
+  await expect(detail.getByRole('alert')).toContainText('Votre demande ne peut plus être retirée.');
+  await expect(detail.getByText('Demande traitée', { exact: true })).toBeVisible();
+  await expect(detail.getByText('Une demande traitée ne signifie pas une admission confirmée.')).toBeVisible();
+  await expect(detail.getByRole('button', { name: 'Retirer ma demande' })).toHaveCount(0);
+  await expect(detail.getByRole('button', { name: 'Envoyer ma préinscription' })).toHaveCount(0);
 });

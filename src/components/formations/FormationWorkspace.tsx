@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { formationService } from '../../services/formationService';
-import { ApiClientError } from '../../services/apiClient';
 import { formationErrorMessage } from '../../services/formationErrors';
 import { PreinscriptionAdministration } from './PreinscriptionAdministration';
+import { FormationPreinscription } from './FormationPreinscription';
 import type { UserRead } from '../../types/auth';
 import {
   FORMATION_CATEGORIES, type CategorieFormation, type Formation, type FormationFilters,
-  type FormationInput, type PreinscriptionInput,
+  type FormationInput,
 } from '../../types/formation';
 import {
-  buttonClass, fieldClass, secondaryClass, FORMATION_FIELDS, FormationEditor, PreinscriptionForm,
+  buttonClass, fieldClass, secondaryClass, FORMATION_FIELDS, FormationEditor,
 } from './FormationForms';
 
 export function FormationWorkspace({ user, token, onLogin }: {
@@ -25,10 +25,7 @@ export function FormationWorkspace({ user, token, onLogin }: {
   const [success, setSuccess] = useState<string | null>(null);
   const [selected, setSelected] = useState<Formation | null>(null);
   const [editor, setEditor] = useState<Formation | 'new' | null>(null);
-  const [loginRequired, setLoginRequired] = useState(false);
   const requestVersion = useRef(0);
-  const currentToken = useRef(token);
-  currentToken.current = token;
   const isAdmin = user?.type_profil === 'admin' && Boolean(token);
 
   const loadCatalogue = useCallback(async () => {
@@ -55,7 +52,6 @@ export function FormationWorkspace({ user, token, onLogin }: {
     setEditor(null);
     setError(null);
     setSuccess(null);
-    setLoginRequired(false);
   }, [token]);
 
   const run = async (action: () => Promise<void>) => {
@@ -91,25 +87,6 @@ export function FormationWorkspace({ user, token, onLogin }: {
     await loadCatalogue();
   });
 
-  const submitPreinscription = (data: PreinscriptionInput) => run(async () => {
-    if (!selected || !user || !token) return;
-    setLoginRequired(false);
-    try {
-      await formationService.preinscrire(selected.id_formation, data, token);
-      if (currentToken.current === token) {
-        setSuccess('Votre demande de préinscription a bien été envoyée. Elle ne confirme pas votre admission.');
-      }
-    } catch (err) {
-      if (currentToken.current !== token) return;
-      if (err instanceof ApiClientError && err.status === 409) {
-        setError('Vous avez déjà envoyé une demande pour cette formation.');
-      } else {
-        setError(formationErrorMessage(err));
-        setLoginRequired(err instanceof ApiClientError && err.status === 401);
-      }
-    }
-  });
-
   const applyFilters = (event: FormEvent) => {
     event.preventDefault();
     setFilters({ search, categorie: categorie ? categorie as CategorieFormation : undefined });
@@ -129,7 +106,6 @@ export function FormationWorkspace({ user, token, onLogin }: {
       </div>
 
       {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-rose-800">{error}</div>}
-      {loginRequired && <button type="button" className={buttonClass} onClick={onLogin}>Se reconnecter</button>}
       {success && <div role="status" className="rounded-lg border border-teal-200 bg-teal-50 p-4 text-teal-800">{success}</div>}
 
       {isAdmin && editor && <FormationEditor key={editor === 'new' ? 'new' : editor.id_formation}
@@ -197,7 +173,8 @@ export function FormationWorkspace({ user, token, onLogin }: {
           ))}
         </dl>
         {user && token ? (
-          <PreinscriptionForm key={`${selected.id_formation}-${user.id_utilisateur}`} user={user} busy={busy} onSubmit={submitPreinscription} />
+          <FormationPreinscription key={`${selected.id_formation}-${user.id_utilisateur}-${token}`}
+            formationId={selected.id_formation} user={user} token={token} disabled={busy} onLogin={onLogin} />
         ) : (
           <div className="space-y-3 border-t border-slate-200 pt-5">
             <p>Connectez-vous pour envoyer une demande de préinscription à cette formation.</p>

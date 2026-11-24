@@ -11,6 +11,7 @@ import { FORMATION_FIELDS } from './FormationForms';
 vi.mock('../../services/formationService', () => ({ formationService: {
   getAll: vi.fn(), getById: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(),
   preinscrire: vi.fn(), getPreinscriptions: vi.fn(), updatePreinscription: vi.fn(),
+  getMyPreinscription: vi.fn(), withdrawPreinscription: vi.fn(),
 } }));
 const service = vi.mocked(formationService);
 const formation: Formation = {
@@ -48,6 +49,7 @@ describe('FormationWorkspace', () => {
     service.delete.mockResolvedValue(undefined);
     service.preinscrire.mockResolvedValue(applicant);
     service.getPreinscriptions.mockResolvedValue([applicant]);
+    service.getMyPreinscription.mockResolvedValue(null);
   });
 
   it('uses server filters, resets them, and keeps management hidden from visitors', async () => {
@@ -78,11 +80,12 @@ describe('FormationWorkspace', () => {
     expect(screen.queryByText(/Note interne/)).not.toBeInTheDocument();
   });
 
-  it('prefills editable profile details and keeps account-based conflicts after an email change', async () => {
+  it('prefills editable profile details and updates the request after submission', async () => {
     const user = userEvent.setup();
     await open(false, true);
     await user.click(screen.getByRole('button', { name: `Voir ${formation.titre}` }));
     const detail = await screen.findByRole('region', { name: 'Détail de la formation' });
+    await screen.findByLabelText('Email', { exact: true });
     expect(service.getById).toHaveBeenCalledWith(1);
     expect(within(detail).getByText(formation.objectifs)).toBeInTheDocument();
     expect(screen.getByLabelText('Nom', { exact: true })).toHaveValue(member.nom);
@@ -99,12 +102,8 @@ describe('FormationWorkspace', () => {
       nom: 'Dupont', prenom: 'Alex', email: applicant.email, telephone: applicant.telephone, message: applicant.message,
     }, 'jwt');
     expect(await screen.findByText('Votre demande de préinscription a bien été envoyée. Elle ne confirme pas votre admission.')).toBeInTheDocument();
-    service.preinscrire.mockRejectedValueOnce(new ApiClientError('Already registered', 409));
-    await user.clear(screen.getByLabelText('Email', { exact: true }));
-    await user.type(screen.getByLabelText('Email', { exact: true }), 'other@example.com');
-    await user.click(screen.getByRole('button', { name: 'Envoyer ma préinscription' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Vous avez déjà envoyé une demande pour cette formation.');
-    expect(screen.getByLabelText('Email', { exact: true })).toHaveValue('other@example.com');
+    expect(screen.getByText('Demande déjà envoyée')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Email', { exact: true })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Fermer la fiche' }));
     expect(screen.queryByRole('region', { name: 'Détail de la formation' })).not.toBeInTheDocument();
   });
@@ -143,7 +142,7 @@ describe('FormationWorkspace', () => {
     await open(true);
     service.delete.mockRejectedValueOnce(new ApiClientError('Existing preinscriptions', 409));
     await user.click(screen.getByRole('button', { name: `Supprimer ${formation.titre}` }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('HTTP 409');
+    expect(await screen.findByRole('alert')).toHaveTextContent('conflit');
     expect(screen.getByRole('heading', { name: formation.titre })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: `Voir ${formation.titre}` }));
     await screen.findByRole('region', { name: 'Détail de la formation' });
@@ -201,7 +200,7 @@ describe('FormationWorkspace', () => {
     expect(service.preinscrire).toHaveBeenCalledTimes(1);
     await act(async () => resolve(applicant));
     rerender(<FormationWorkspace user={{ ...member, id_utilisateur: 2, email: 'new@example.com', telephone: null }} token="new-jwt" onLogin={onLogin} />);
-    expect(screen.getByLabelText('Email', { exact: true })).toHaveValue('new@example.com');
+    expect(await screen.findByLabelText('Email', { exact: true })).toHaveValue('new@example.com');
     expect(screen.getByLabelText('Téléphone (facultatif)')).toHaveValue('');
     expect(screen.queryByText(/Votre demande de préinscription a bien été envoyée/)).not.toBeInTheDocument();
   });

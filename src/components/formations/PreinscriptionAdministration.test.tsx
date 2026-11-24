@@ -32,6 +32,7 @@ describe('PreinscriptionAdministration', () => {
       created_at: request.created_at, updated_at: request.updated_at,
     }]);
     service.getPreinscriptions.mockResolvedValue([request]);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
   });
 
   it('displays contacts, formation, reception date, status and internal note, with a loading and empty state', async () => {
@@ -139,5 +140,55 @@ describe('PreinscriptionAdministration', () => {
     await user.click(screen.getByRole('button', { name: 'Charger les préinscriptions' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Veuillez vous reconnecter.');
     expect(screen.queryByRole('article')).not.toBeInTheDocument();
+  });
+
+  it('cancels rejection, then refuses without requiring or sending a note', async () => {
+    const user = userEvent.setup();
+    await load();
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
+    await user.click(screen.getByRole('button', { name: 'Refuser la demande' }));
+    expect(service.updatePreinscription).not.toHaveBeenCalled();
+    expect(screen.getByText('Statut : Nouvelle')).toBeInTheDocument();
+    service.updatePreinscription.mockResolvedValueOnce({ ...request, statut: 'refusee' });
+    await user.click(screen.getByRole('button', { name: 'Refuser la demande' }));
+    expect(await screen.findByText('Statut : Refusée')).toBeInTheDocument();
+    expect(service.updatePreinscription).toHaveBeenCalledWith(7, { statut: 'refusee' }, 'admin-token');
+    expect(screen.getByLabelText('Note interne de la demande #7')).toHaveValue('');
+    expect(screen.queryByRole('button', { name: 'Refuser la demande' })).not.toBeInTheDocument();
+  });
+
+  it('also confirms a refusal selected through the status dropdown', async () => {
+    const user = userEvent.setup();
+    await load();
+    const select = screen.getByLabelText('Statut de la demande #7');
+    expect(within(select).queryByRole('option', { name: 'Retirée' })).not.toBeInTheDocument();
+    await user.selectOptions(select, 'refusee');
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la demande' }));
+    expect(service.updatePreinscription).not.toHaveBeenCalled();
+    expect(window.confirm).toHaveBeenCalledOnce();
+  });
+
+  it('locks withdrawn statuses while allowing note-only changes', async () => {
+    const user = userEvent.setup();
+    service.getPreinscriptions.mockResolvedValueOnce([{ ...request, statut: 'retiree' }]);
+    await load();
+    expect(screen.getByText('Statut : Retirée')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Statut de la demande #7')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Refuser la demande' })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Note interne de la demande #7'), 'Retrait enregistré.');
+    service.updatePreinscription.mockResolvedValueOnce({ ...request, statut: 'retiree', note_interne: 'Retrait enregistré.' });
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la demande' }));
+    expect(service.updatePreinscription).toHaveBeenCalledWith(7, { note_interne: 'Retrait enregistré.' }, 'admin-token');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer la demande' })).toBeDisabled());
+    expect(window.confirm).not.toHaveBeenCalled();
+  });
+
+  it.each(['refusee', 'retiree'] as const)('filters the history by %s', async (statut) => {
+    const user = userEvent.setup();
+    await load();
+    await user.selectOptions(screen.getByLabelText('Statut des demandes'), statut);
+    await user.click(screen.getByRole('button', { name: 'Charger les préinscriptions' }));
+    await waitFor(() => expect(service.getPreinscriptions).toHaveBeenLastCalledWith('admin-token', { statut }));
   });
 });

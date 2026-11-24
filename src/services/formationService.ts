@@ -62,6 +62,20 @@ export const formationService = {
     return res.data;
   },
 
+  async getMyPreinscription(id: number, token: string): Promise<Preinscription | null> {
+    const res = await apiClient<ApiResponse<Preinscription | null>>(`/formations/${id}/ma-preinscription`, {
+      headers: authorization(token),
+    });
+    return res.data;
+  },
+
+  async withdrawPreinscription(id: number, token: string): Promise<Preinscription> {
+    const res = await apiClient<ApiResponse<Preinscription>>(`/formations/${id}/ma-preinscription`, {
+      method: 'DELETE', headers: authorization(token),
+    });
+    return res.data;
+  },
+
   async updatePreinscription(id: number, data: PreinscriptionUpdate, token: string): Promise<PreinscriptionAdmin> {
     const res = await apiClient<ApiResponse<PreinscriptionAdmin>>(`/formations/preinscriptions/${id}`, {
       method: 'PATCH', headers: authorization(token), body: JSON.stringify(data),

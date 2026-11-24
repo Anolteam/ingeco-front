@@ -22,7 +22,7 @@ function PreinscriptionRequest({ item, formationTitle, busy, saving, onSave }: {
     setNote(item.note_interne ?? '');
   }, [item]);
   const changes: PreinscriptionUpdate = {};
-  if (statut !== item.statut) changes.statut = statut;
+  if (item.statut !== 'retiree' && statut !== 'retiree' && statut !== item.statut) changes.statut = statut;
   const normalizedNote = note.trim() || null;
   if (normalizedNote !== item.note_interne) changes.note_interne = normalizedNote;
   const id = item.id_preinscription;
@@ -42,13 +42,14 @@ function PreinscriptionRequest({ item, formationTitle, busy, saving, onSave }: {
         if (!busy && Object.keys(changes).length) void onSave(id, changes);
       }}>
         <fieldset disabled={busy} className="space-y-3">
-          <div>
+          {item.statut === 'retiree' ? <p className="text-sm text-slate-600">Le statut d’une demande retirée ne peut pas être modifié.</p> : <div>
             <label className="mb-1 block text-sm font-medium" htmlFor={`request-status-${id}`}>Statut de la demande #{id}</label>
             <select id={`request-status-${id}`} className={fieldClass} value={statut}
               onChange={(e) => setStatut(e.target.value as StatutPreinscription)}>
-              {Object.entries(PREINSCRIPTION_STATUTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              {Object.entries(PREINSCRIPTION_STATUTS).filter(([value]) => value !== 'retiree')
+                .map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
-          </div>
+          </div>}
           <div>
             <label className="mb-1 block text-sm font-medium" htmlFor={`request-note-${id}`}>Note interne de la demande #{id}</label>
             <textarea id={`request-note-${id}`} className={fieldClass} value={note} maxLength={2000} rows={3}
@@ -58,6 +59,8 @@ function PreinscriptionRequest({ item, formationTitle, busy, saving, onSave }: {
           <button type="submit" className={buttonClass} disabled={busy || !Object.keys(changes).length}>
             {saving ? 'Enregistrement…' : 'Enregistrer la demande'}
           </button>
+          {item.statut !== 'retiree' && item.statut !== 'refusee' && <button type="button" className="ml-2 rounded-lg border border-rose-300 px-4 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+            disabled={busy} onClick={() => void onSave(id, { statut: 'refusee' })}>Refuser la demande</button>}
         </fieldset>
       </form>
     </article>
@@ -117,6 +120,7 @@ export function PreinscriptionAdministration({ token, onLogin }: { token: string
 
   const save = async (id: number, changes: PreinscriptionUpdate) => {
     if (inFlight.current) return;
+    if (changes.statut === 'refusee' && !window.confirm('Voulez-vous vraiment refuser cette demande de préinscription ?')) return;
     inFlight.current = true;
     setSavingId(id);
     setError(null);
