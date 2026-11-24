@@ -34,7 +34,8 @@ export function AuthSwitch({
   const [nom, setNom] = useState('');
   const [registerEmail, setRegisterEmail] = useState('');
   const [registerPassword, setRegisterPassword] = useState('');
-  const [typeProfil, setTypeProfil] = useState<TypeProfil>('usager');
+  const [typeProfil, setTypeProfil] = useState<Exclude<TypeProfil, 'admin'>>('usager');
+  const [consentementRgpd, setConsentementRgpd] = useState(false);
 
   const activeError = localError ?? error;
 
@@ -87,6 +88,12 @@ export function AuthSwitch({
       setLocalError('Le mot de passe doit contenir au moins 8 caractères.');
       return;
     }
+    if (!consentementRgpd) {
+      setLocalError(
+        'Vous devez accepter la politique de confidentialité (RGPD) pour créer un compte.',
+      );
+      return;
+    }
 
     if (onRegister) {
       try {
@@ -96,8 +103,10 @@ export function AuthSwitch({
           email: normalizedEmail,
           mot_de_passe: registerPassword,
           type_profil: typeProfil,
+          consentement_rgpd: consentementRgpd,
         });
         setRegisterPassword('');
+        setConsentementRgpd(false);
         setIsSignUp(false);
         onModeChange?.(false);
       } catch {
@@ -258,6 +267,32 @@ export function AuthSwitch({
           display: grid;
           grid-template-columns: 1fr 1fr;
           gap: 10px;
+        }
+
+        .auth-switch .rgpd-field {
+          max-width: 380px;
+          width: 100%;
+          margin: 6px 0 4px;
+          padding: 0 6px;
+          display: flex;
+          align-items: flex-start;
+          gap: 10px;
+          font-size: 0.85rem;
+          line-height: 1.35;
+          color: #334155;
+        }
+
+        .auth-switch .rgpd-field input[type='checkbox'] {
+          margin-top: 2px;
+          width: 16px;
+          height: 16px;
+          flex-shrink: 0;
+          accent-color: #667eea;
+          cursor: pointer;
+        }
+
+        .auth-switch .rgpd-field label {
+          cursor: pointer;
         }
 
         .auth-switch .auth-btn {
@@ -711,13 +746,27 @@ export function AuthSwitch({
                 <select
                   id="signup-profil"
                   value={typeProfil}
-                  onChange={(e) => setTypeProfil(e.target.value as TypeProfil)}
+                  onChange={(e) =>
+                    setTypeProfil(e.target.value as Exclude<TypeProfil, 'admin'>)
+                  }
                 >
                   <option value="usager">Usager</option>
                   <option value="chauffeur">Chauffeur</option>
                   <option value="partenaire">Partenaire</option>
-                  <option value="admin">Administrateur</option>
                 </select>
+              </div>
+
+              <div className="rgpd-field">
+                <input
+                  id="signup-rgpd"
+                  type="checkbox"
+                  checked={consentementRgpd}
+                  onChange={(e) => setConsentementRgpd(e.target.checked)}
+                  required
+                />
+                <label htmlFor="signup-rgpd">
+                  J&apos;accepte la politique de confidentialité (RGPD)
+                </label>
               </div>
 
               <button type="submit" className="auth-btn" disabled={loading}>

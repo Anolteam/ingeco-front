@@ -40,6 +40,7 @@ describe('authService', () => {
       email: 'karim.benali@example.com',
       mot_de_passe: 'StrongPass123!',
       type_profil: 'usager' as const,
+      consentement_rgpd: true,
     };
 
     await expect(authService.register(payload)).resolves.toEqual(sampleUser);
