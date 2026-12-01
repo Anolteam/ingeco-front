@@ -13,6 +13,15 @@ vi.mock('./hooks/useOffers', () => ({ useOffers: vi.fn() }));
 vi.mock('./hooks/useAuth', () => ({ useAuth: vi.fn() }));
 vi.mock('./hooks/useFavoris', () => ({ useFavoris: vi.fn() }));
 vi.mock('./hooks/useDemarches', () => ({ useDemarches: vi.fn() }));
+vi.mock('./components/agenda/AgendaPage', () => ({
+  AgendaPage: ({ onLoginRequest }: { onLoginRequest: () => void }) => (
+    <section aria-label="Agenda mock">
+      <button type="button" onClick={onLoginRequest}>
+        Se connecter pour s&apos;inscrire
+      </button>
+    </section>
+  ),
+}));
 
 const sampleOffer: Offer = {
   id_offre: 1,
@@ -416,5 +425,39 @@ describe('App', () => {
     expect(
       screen.getByRole('heading', { name: 'Politique de confidentialité (RGPD)' }),
     ).toBeInTheDocument();
+  });
+
+  it('navigates to the Agenda space and comes back to it after login', async () => {
+    const { login } = setup();
+    login.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(<App />);
+
+    const nav = screen.getByRole('navigation', { name: 'Espaces INGECO CONNECT' });
+    expect(screen.getByRole('button', { name: 'Emploi' })).toHaveAttribute('aria-current', 'page');
+    expect(nav).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Agenda et actualités' }));
+    expect(screen.getByRole('button', { name: 'Agenda et actualités' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByText(/Agenda & Actualités/)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Agenda mock' })).toBeInTheDocument();
+    expect(screen.queryByText('Préparateur de commandes')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: "Se connecter pour s'inscrire" }));
+    expect(screen.getByRole('button', { name: "Retour à l'agenda" })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Email de connexion'), 'karim@example.com');
+    await user.type(screen.getByLabelText('Mot de passe de connexion'), 'StrongPass123!');
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: 'Agenda mock' })).toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Connexion / Inscription' }));
+    await user.click(screen.getByRole('button', { name: "Retour à l'agenda" }));
+    await user.click(screen.getByRole('button', { name: 'Emploi' }));
+    expect(screen.getByText('Préparateur de commandes')).toBeInTheDocument();
   });
 });

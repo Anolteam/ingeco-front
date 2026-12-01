@@ -66,3 +66,13 @@ En CI, le job `integration` clone `Anolteam/ingeco-back` (même branche si elle 
 | Secret | Contenu |
 |---|---|
 | `BACK_REPO_TOKEN` | PAT fine-grained avec accès **Contents : Read** sur `Anolteam/ingeco-back` |
+
+## Espace 8 — Agenda et Actualités
+
+Accessible depuis l'onglet « Agenda et actualités » de la barre de navigation (`src/components/agenda/`).
+
+- Calendrier en vue mois ou semaine, filtrable par thème (emploi, formation, culture, jeunesse, entreprendre, numérique) et par mot-clé.
+- Fiche événement : date, lieu, accès, intervenants, places restantes, inscription ou annulation en un clic (connexion requise).
+- Actualités : articles, alertes recrutement et nouveautés partenaires, filtrables par catégorie.
+- Profils partenaire et admin : publication et suppression d'événements et d'actualités.
+- Hooks `useAgenda` / `useActualites`, services `evenementService` / `actualiteService`, scénario E2E `e2e/agenda.spec.ts`.

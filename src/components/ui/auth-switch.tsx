@@ -459,7 +459,6 @@ export function AuthSwitch({
           gap: 12px;
           margin: 4px 0 6px;
         }
-
         .auth-switch .auth-btn {
           min-width: 170px;
           width: auto;
