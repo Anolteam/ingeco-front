@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import type { LoginCredentialsDTO, RegisterUserDTO, TypeProfil } from '../../types/auth';
+import type { LoginCredentialsDTO, RegisterUserDTO, RegistrationTypeProfil } from '../../types/auth';
 
 export interface AuthSwitchProps {
   onLogin?: (credentials: LoginCredentialsDTO) => Promise<void> | void;
@@ -34,13 +34,15 @@ export function AuthSwitch({
   const [nom, setNom] = useState('');
   const [registerEmail, setRegisterEmail] = useState('');
   const [registerPassword, setRegisterPassword] = useState('');
-  const [typeProfil, setTypeProfil] = useState<TypeProfil>('usager');
+  const [typeProfil, setTypeProfil] = useState<RegistrationTypeProfil>('usager');
+  const [consentementRgpd, setConsentementRgpd] = useState(false);
 
   const activeError = localError ?? error;
 
   const switchMode = (nextIsSignUp: boolean) => {
     setIsSignUp(nextIsSignUp);
     setLocalError(null);
+    setConsentementRgpd(false);
     onModeChange?.(nextIsSignUp);
   };
 
@@ -87,6 +89,10 @@ export function AuthSwitch({
       setLocalError('Le mot de passe doit contenir au moins 8 caractères.');
       return;
     }
+    if (!consentementRgpd) {
+      setLocalError('Veuillez accepter le traitement de vos données personnelles pour créer votre compte.');
+      return;
+    }
 
     if (onRegister) {
       try {
@@ -96,8 +102,10 @@ export function AuthSwitch({
           email: normalizedEmail,
           mot_de_passe: registerPassword,
           type_profil: typeProfil,
+          consentement_rgpd: consentementRgpd,
         });
         setRegisterPassword('');
+        setConsentementRgpd(false);
         setIsSignUp(false);
         onModeChange?.(false);
       } catch {
@@ -258,6 +266,26 @@ export function AuthSwitch({
           display: grid;
           grid-template-columns: 1fr 1fr;
           gap: 10px;
+        }
+
+        .auth-switch .consent-field {
+          max-width: 380px;
+          width: 100%;
+          display: grid;
+          grid-template-columns: 18px 1fr;
+          align-items: start;
+          gap: 10px;
+          margin-top: 12px;
+          color: #475569;
+          font-size: 0.875rem;
+          line-height: 1.45;
+        }
+
+        .auth-switch .consent-field input {
+          width: 18px;
+          height: 18px;
+          margin-top: 2px;
+          accent-color: #667eea;
         }
 
         .auth-switch .auth-btn {
@@ -711,13 +739,27 @@ export function AuthSwitch({
                 <select
                   id="signup-profil"
                   value={typeProfil}
-                  onChange={(e) => setTypeProfil(e.target.value as TypeProfil)}
+                  onChange={(e) => setTypeProfil(e.target.value as RegistrationTypeProfil)}
                 >
                   <option value="usager">Usager</option>
                   <option value="chauffeur">Chauffeur</option>
                   <option value="partenaire">Partenaire</option>
-                  <option value="admin">Administrateur</option>
                 </select>
+              </div>
+
+              <div className="consent-field">
+                <input
+                  id="signup-consent"
+                  name="consentement_rgpd"
+                  type="checkbox"
+                  required
+                  checked={consentementRgpd}
+                  disabled={loading}
+                  onChange={(e) => setConsentementRgpd(e.target.checked)}
+                />
+                <label htmlFor="signup-consent">
+                  J’accepte le traitement de mes données personnelles pour créer et gérer mon compte (consentement RGPD).
+                </label>
               </div>
 
               <button type="submit" className="auth-btn" disabled={loading}>

@@ -214,18 +214,19 @@ describe('App', () => {
       nom: 'Diallo',
       prenom: 'Amina',
       email: 'amina@example.com',
-      type_profil: 'admin',
+      type_profil: 'partenaire',
       date_creation: '2026-11-16',
     });
     await user.type(screen.getByLabelText('Prénom'), 'Amina');
     await user.type(screen.getByLabelText('Nom'), 'Diallo');
     await user.type(screen.getByLabelText("Email d'inscription"), 'amina@example.com');
     await user.type(screen.getByLabelText("Mot de passe d'inscription"), 'StrongPass123!');
-    await user.selectOptions(screen.getByLabelText('Type de profil'), 'admin');
+    await user.selectOptions(screen.getByLabelText('Type de profil'), 'partenaire');
+    await user.click(screen.getByRole('checkbox', { name: /consentement RGPD/ }));
     await user.click(screen.getByRole('button', { name: "S'inscrire" }));
     await waitFor(() =>
       expect(register).toHaveBeenCalledWith(
-        expect.objectContaining({ type_profil: 'admin' }),
+        expect.objectContaining({ type_profil: 'partenaire', consentement_rgpd: true }),
       ),
     );
 

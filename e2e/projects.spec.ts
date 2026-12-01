@@ -63,7 +63,26 @@ test.describe('front <-> back integration (employment offers)', () => {
     await page.getByLabel("Email d'inscription").fill(email);
     await page.getByLabel("Mot de passe d'inscription").fill('StrongPass123!');
     await page.getByLabel('Type de profil').selectOption('partenaire');
+    await expect(page.getByLabel('Type de profil').locator('option[value="admin"]')).toHaveCount(0);
+    const consent = page.getByRole('checkbox', { name: /consentement RGPD/ });
+    await expect(consent).not.toBeChecked();
+    let registrationRequests = 0;
+    page.on('request', (req) => {
+      if (req.method() === 'POST' && req.url().endsWith('/auth/register')) registrationRequests++;
+    });
     await page.getByRole('button', { name: "S'inscrire" }).click();
+    await expect(page.getByRole('alert')).toContainText('Veuillez accepter le traitement');
+    expect(registrationRequests).toBe(0);
+
+    await consent.check();
+    const [registration] = await Promise.all([
+      page.waitForRequest((req) => req.method() === 'POST' && req.url().endsWith('/auth/register')),
+      page.getByRole('button', { name: "S'inscrire" }).click(),
+    ]);
+    expect(registration.postDataJSON()).toEqual({
+      prenom: 'Amina', nom: 'Diallo', email, mot_de_passe: 'StrongPass123!',
+      type_profil: 'partenaire', consentement_rgpd: true,
+    });
 
     await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
     await page.getByLabel('Email de connexion').fill(email);

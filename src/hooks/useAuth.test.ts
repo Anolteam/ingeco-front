@@ -60,6 +60,18 @@ describe('useAuth', () => {
     expect(window.sessionStorage.getItem('ingeco_access_token')).toBeNull();
   });
 
+  it('preserves the administrator role when restoring an existing account', async () => {
+    window.sessionStorage.setItem('ingeco_access_token', 'admin-jwt');
+    const admin: UserRead = { ...sampleUser, type_profil: 'admin' };
+    service.getMe.mockResolvedValue(admin);
+
+    const { result } = renderHook(() => useAuth());
+
+    await waitFor(() => expect(result.current.user).toEqual(admin));
+    expect(result.current.token).toBe('admin-jwt');
+    expect(service.getMe).toHaveBeenCalledWith('admin-jwt');
+  });
+
   it('login stores token, updates user, and sets successMessage', async () => {
     service.login.mockResolvedValue({
       access_token: 'new-jwt',
@@ -123,6 +135,7 @@ describe('useAuth', () => {
         email: 'karim.benali@example.com',
         mot_de_passe: 'StrongPass123!',
         type_profil: 'usager',
+        consentement_rgpd: true,
       });
       expect(created).toEqual(sampleUser);
     });
@@ -142,6 +155,7 @@ describe('useAuth', () => {
           prenom: 'Karim',
           email: 'karim.benali@example.com',
           mot_de_passe: 'StrongPass123!',
+          consentement_rgpd: true,
         }),
       ).rejects.toThrow('Email already registered');
     });

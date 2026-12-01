@@ -8,16 +8,23 @@ const formationPayload = {
 const unique = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 async function account(request: APIRequestContext, type_profil = 'admin') {
-  const email = `formation-${unique()}@example.com`;
-  const mot_de_passe = 'FormationTest123!';
-  const created = await request.post('/api/v1/auth/register', {
-    data: { email, mot_de_passe, prenom: 'Camille', nom: 'Test', type_profil },
-  });
-  expect(created.status()).toBe(201);
+  const isAdmin = type_profil === 'admin';
+  const email = isAdmin ? process.env.E2E_ADMIN_EMAIL : `formation-${unique()}@example.com`;
+  const mot_de_passe = isAdmin ? process.env.E2E_ADMIN_PASSWORD : 'FormationTest123!';
+  test.skip(isAdmin && (!email || !mot_de_passe),
+    'Un administrateur existant est requis : E2E_ADMIN_EMAIL et E2E_ADMIN_PASSWORD.');
+  if (!isAdmin) {
+    const created = await request.post('/api/v1/auth/register', {
+      data: { email, mot_de_passe, prenom: 'Camille', nom: 'Test', type_profil, consentement_rgpd: true },
+    });
+    expect(created.status()).toBe(201);
+  }
   const login = await request.post('/api/v1/auth/login', { data: { email, mot_de_passe } });
   expect(login.status()).toBe(200);
-  const token = (await login.json()).data.access_token as string;
-  return { email, mot_de_passe, headers: { Authorization: `Bearer ${token}` } };
+  const session = (await login.json()).data;
+  expect(session.user.type_profil).toBe(type_profil);
+  const token = session.access_token as string;
+  return { email: email!, mot_de_passe: mot_de_passe!, headers: { Authorization: `Bearer ${token}` } };
 }
 
 async function openFormations(page: Page) {
@@ -44,24 +51,17 @@ async function createActionFormation(request: APIRequestContext, headers: Record
 }
 
 test('public catalogue, account-linked preinscription and admin processing work together', async ({ page, request }) => {
+  const admin = await account(request);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await openFormations(page);
   await expect(page.getByRole('button', { name: 'Ajouter une formation' })).toHaveCount(0);
 
-  // Use the existing registration screen, then return to formations after login.
-  const email = `formation-ui-${unique()}@example.com`;
+  // Public registration cannot create administrators; use an existing account.
+  const { email, mot_de_passe } = admin;
   await page.getByRole('button', { name: 'Connexion / Inscription' }).click();
-  await page.getByRole('button', { name: 'Créer un compte' }).click();
-  await page.getByLabel('Prénom', { exact: true }).fill('Camille');
-  await page.getByLabel('Nom', { exact: true }).fill('Admin');
-  await page.getByLabel("Email d'inscription").fill(email);
-  await page.getByLabel("Mot de passe d'inscription").fill('FormationTest123!');
-  await page.getByLabel('Type de profil').selectOption('admin');
-  await page.getByRole('button', { name: "S'inscrire" }).click();
-  await expect(page.getByRole('heading', { name: 'Connexion', exact: true })).toBeVisible();
   await page.getByLabel('Email de connexion').fill(email);
-  await page.getByLabel('Mot de passe de connexion').fill('FormationTest123!');
+  await page.getByLabel('Mot de passe de connexion').fill(mot_de_passe);
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Formation — Potentiel Réussite' })).toBeVisible();
 
@@ -132,7 +132,7 @@ test('public catalogue, account-linked preinscription and admin processing work 
   await page.getByRole('button', { name: 'Déconnexion' }).click();
   await page.getByRole('button', { name: 'Connexion / Inscription' }).click();
   await page.getByLabel('Email de connexion').fill(email);
-  await page.getByLabel('Mot de passe de connexion').fill('FormationTest123!');
+  await page.getByLabel('Mot de passe de connexion').fill(mot_de_passe);
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
   await page.getByLabel('Identifiant de formation (facultatif)').fill(String(formation.id_formation));
   await page.getByRole('button', { name: 'Charger les préinscriptions' }).click();
@@ -170,7 +170,7 @@ test('public catalogue, account-linked preinscription and admin processing work 
   await expect(page.getByRole('heading', { name: updatedTitle, exact: true })).toBeVisible();
 
   // A formation with no preinscriptions can be removed through the UI.
-  const login = await request.post('/api/v1/auth/login', { data: { email, mot_de_passe: 'FormationTest123!' } });
+  const login = await request.post('/api/v1/auth/login', { data: { email, mot_de_passe } });
   const headers = { Authorization: `Bearer ${(await login.json()).data.access_token}` };
   const disposableTitle = `Formation supprimable ${unique()}`;
   const response = await request.post('/api/v1/formations', { data: { ...formationPayload, titre: disposableTitle }, headers });

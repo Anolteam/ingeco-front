@@ -65,6 +65,13 @@ describe('AuthSwitch', () => {
     const user = userEvent.setup();
     render(<AuthSwitch defaultSignUp onRegister={onRegister} />);
 
+    const consent = screen.getByRole('checkbox', { name: /consentement RGPD/ });
+    expect(consent).not.toBeChecked();
+    expect(consent).toBeRequired();
+    expect(screen.queryByRole('option', { name: 'Administrateur' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('option').map((option) => option.getAttribute('value')))
+      .toEqual(['usager', 'chauffeur', 'partenaire']);
+
     await user.click(screen.getByRole('button', { name: "S'inscrire" }));
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Veuillez renseigner votre prénom et votre nom.',
@@ -91,6 +98,19 @@ describe('AuthSwitch', () => {
     await user.selectOptions(screen.getByLabelText('Type de profil'), 'chauffeur');
     await user.click(screen.getByRole('button', { name: "S'inscrire" }));
 
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Veuillez accepter le traitement de vos données personnelles pour créer votre compte.',
+    );
+    expect(onRegister).not.toHaveBeenCalled();
+
+    await user.click(consent);
+    await user.click(consent);
+    await user.click(screen.getByRole('button', { name: "S'inscrire" }));
+    expect(onRegister).not.toHaveBeenCalled();
+
+    await user.click(consent);
+    await user.click(screen.getByRole('button', { name: "S'inscrire" }));
+
     await waitFor(() =>
       expect(onRegister).toHaveBeenCalledWith({
         prenom: 'Karim',
@@ -98,8 +118,21 @@ describe('AuthSwitch', () => {
         email: 'karim@example.com',
         mot_de_passe: 'StrongPass123!',
         type_profil: 'chauffeur',
+        consentement_rgpd: true,
       }),
     );
+    expect(consent).not.toBeChecked();
+  });
+
+  it('resets consent when returning to the registration form', async () => {
+    const user = userEvent.setup();
+    render(<AuthSwitch defaultSignUp />);
+
+    await user.click(screen.getByRole('checkbox', { name: /consentement RGPD/ }));
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+    await user.click(screen.getByRole('button', { name: 'Créer un compte' }));
+
+    expect(screen.getByRole('checkbox', { name: /consentement RGPD/ })).not.toBeChecked();
   });
 
   it('displays external error, successMessage, and loading state', () => {
@@ -107,6 +140,9 @@ describe('AuthSwitch', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('Identifiants invalides');
     expect(screen.getByRole('button', { name: 'Connexion...' })).toBeDisabled();
+
+    rerender(<AuthSwitch defaultSignUp loading />);
+    expect(screen.getByLabelText(/consentement RGPD/)).toBeDisabled();
 
     rerender(<AuthSwitch successMessage="Compte créé avec succès" />);
     expect(screen.getByRole('status')).toHaveTextContent('Compte créé avec succès');

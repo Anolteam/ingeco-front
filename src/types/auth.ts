@@ -1,4 +1,5 @@
 export type TypeProfil = 'usager' | 'chauffeur' | 'partenaire' | 'admin';
+export type RegistrationTypeProfil = Exclude<TypeProfil, 'admin'>;
 
 export interface UsagerProfile {
   statut_prioritaire: boolean;
@@ -34,8 +35,9 @@ export interface RegisterUserDTO {
   prenom: string;
   email: string;
   telephone?: string;
-  type_profil?: TypeProfil;
+  type_profil?: RegistrationTypeProfil;
   mot_de_passe: string;
+  consentement_rgpd: boolean;
   usager_profile?: UsagerProfile;
   chauffeur_profile?: ChauffeurProfile;
 }
