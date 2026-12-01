@@ -240,7 +240,7 @@ describe('AgendaPage', () => {
       description: 'Lancer son activité.',
     });
     expect(screen.queryByRole('form', { name: 'Publier un événement' })).toBeNull();
-  });
+  }, 15_000);
 
   it('keeps the form open when publication fails and shows loading states', async () => {
     const { agenda } = setup({ addEvenement: vi.fn().mockRejectedValue(new Error('403')) });

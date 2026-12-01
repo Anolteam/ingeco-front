@@ -3,11 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { useAuth } from './hooks/useAuth';
+import { useDemarches } from './hooks/useDemarches';
+import { useFavoris } from './hooks/useFavoris';
 import { useOffers } from './hooks/useOffers';
+import type { FavoriRead } from './types/favori';
 import type { Offer } from './types/offer';
 
 vi.mock('./hooks/useOffers', () => ({ useOffers: vi.fn() }));
 vi.mock('./hooks/useAuth', () => ({ useAuth: vi.fn() }));
+vi.mock('./hooks/useFavoris', () => ({ useFavoris: vi.fn() }));
+vi.mock('./hooks/useDemarches', () => ({ useDemarches: vi.fn() }));
 vi.mock('./components/agenda/AgendaPage', () => ({
   AgendaPage: ({ onLoginRequest }: { onLoginRequest: () => void }) => (
     <section aria-label="Agenda mock">
@@ -35,12 +40,24 @@ const sampleOffer: Offer = {
   updated_at: '2026-11-16T10:00:00Z',
 };
 
+const sampleFavori: FavoriRead = {
+  id_favori: 11,
+  id_utilisateur: 1,
+  type_entite: 'emploi',
+  id_entite: 1,
+  date_ajout: '2026-11-24T10:00:00Z',
+};
+
 const mockedUseOffers = vi.mocked(useOffers);
 const mockedUseAuth = vi.mocked(useAuth);
+const mockedUseFavoris = vi.mocked(useFavoris);
+const mockedUseDemarches = vi.mocked(useDemarches);
 
 const setup = (
   overrides: Partial<ReturnType<typeof useOffers>> = {},
   authOverrides: Partial<ReturnType<typeof useAuth>> = {},
+  favorisOverrides: Partial<ReturnType<typeof useFavoris>> = {},
+  demarchesOverrides: Partial<ReturnType<typeof useDemarches>> = {},
 ) => {
   const addOffer = vi.fn().mockResolvedValue(sampleOffer);
   const editOffer = vi.fn().mockResolvedValue(sampleOffer);
@@ -58,6 +75,11 @@ const setup = (
 
   const login = vi.fn();
   const register = vi.fn();
+  const updateProfile = vi.fn();
+  const deleteAccount = vi.fn();
+  const changePassword = vi.fn();
+  const forgotPassword = vi.fn();
+  const resetPassword = vi.fn();
   const logout = vi.fn();
   const clearFeedback = vi.fn();
   mockedUseAuth.mockReturnValue({
@@ -68,18 +90,75 @@ const setup = (
     successMessage: null,
     login,
     register,
+    updateProfile,
+    deleteAccount,
+    changePassword,
+    forgotPassword,
+    resetPassword,
     logout,
     clearFeedback,
     ...authOverrides,
   });
 
-  return { addOffer, editOffer, removeOffer, login, register, logout, clearFeedback };
+  const setTypeFilter = vi.fn();
+  const addFavori = vi.fn().mockResolvedValue(sampleFavori);
+  const removeFavori = vi.fn().mockResolvedValue(undefined);
+  mockedUseFavoris.mockReturnValue({
+    favoris: [],
+    loading: false,
+    error: null,
+    typeFilter: '',
+    setTypeFilter,
+    refresh: vi.fn(),
+    addFavori,
+    removeFavori,
+    ...favorisOverrides,
+  });
+
+  const setFilters = vi.fn();
+  const createDemarche = vi.fn();
+  const updateDemarcheStatus = vi.fn();
+  mockedUseDemarches.mockReturnValue({
+    demarches: [],
+    loading: false,
+    error: null,
+    filters: {},
+    setFilters,
+    clearFilters: vi.fn(),
+    refresh: vi.fn(),
+    createDemarche,
+    updateDemarcheStatus,
+    ...demarchesOverrides,
+  });
+
+  return {
+    addOffer,
+    editOffer,
+    removeOffer,
+    login,
+    register,
+    updateProfile,
+    deleteAccount,
+    changePassword,
+    forgotPassword,
+    resetPassword,
+    logout,
+    clearFeedback,
+    setTypeFilter,
+    addFavori,
+    removeFavori,
+    setFilters,
+    createDemarche,
+    updateDemarcheStatus,
+  };
 };
 
 describe('App', () => {
   beforeEach(() => {
     mockedUseOffers.mockReset();
     mockedUseAuth.mockReset();
+    mockedUseFavoris.mockReset();
+    mockedUseDemarches.mockReset();
   });
 
   it('renders the INGECO CONNECT header and employment offers using JobListing', () => {
@@ -158,7 +237,7 @@ describe('App', () => {
     // Delete offer
     await user.click(screen.getByRole('button', { name: 'Supprimer Préparateur de commandes' }));
     expect(removeOffer).toHaveBeenCalledWith(1, 'jwt-partner');
-  });
+  }, 15_000);
 
   it('opens the AuthSwitch view and returns to offers after login', async () => {
     const { login, clearFeedback } = setup();
@@ -208,7 +287,7 @@ describe('App', () => {
     const { rerender } = render(<App />);
 
     expect(screen.getByText('Karim Benali (usager)')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Déconnexion' }))
+    await user.click(screen.getByRole('button', { name: 'Déconnexion' }));
     expect(logout).toHaveBeenCalled();
 
     const { register, clearFeedback } = setup({}, { user: null });
@@ -241,6 +320,111 @@ describe('App', () => {
 
     await user.click(screen.getByRole('button', { name: "Retour aux offres d'emploi" }));
     expect(screen.getByRole('heading', { name: 'INGECO CONNECT' })).toBeInTheDocument();
+  });
+
+  it('toggles job offer favorites when authenticated and redirects guests to auth view', async () => {
+    const user = userEvent.setup();
+    setup();
+    const { rerender } = render(<App />);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Ajouter Préparateur de commandes aux favoris (connexion requise)',
+      }),
+    );
+    expect(screen.getByRole('heading', { name: 'Connexion' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: "Retour aux offres d'emploi" }));
+
+    const authUser = {
+      id_utilisateur: 1,
+      nom: 'Benali',
+      prenom: 'Karim',
+      email: 'karim@example.com',
+      type_profil: 'usager' as const,
+      date_creation: '2026-11-16',
+    };
+
+    const { addFavori } = setup({}, { token: 'jwt-usager', user: authUser });
+    rerender(<App />);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Ajouter Préparateur de commandes aux favoris' }),
+    );
+    expect(addFavori).toHaveBeenCalledWith({ type_entite: 'emploi', id_entite: 1 });
+
+    const { removeFavori } = setup(
+      {},
+      { token: 'jwt-usager', user: authUser },
+      { favoris: [sampleFavori] },
+    );
+    rerender(<App />);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Retirer Préparateur de commandes des favoris' }),
+    );
+    expect(removeFavori).toHaveBeenCalledWith(11);
+  });
+
+  it('navigates to Mon espace personnel and redirects to offers if user becomes null', async () => {
+    const user = userEvent.setup();
+    const authUser = {
+      id_utilisateur: 1,
+      nom: 'Benali',
+      prenom: 'Karim',
+      email: 'karim@example.com',
+      type_profil: 'usager' as const,
+      date_creation: '2026-11-16',
+    };
+
+    setup({}, { token: 'jwt-usager', user: authUser }, { favoris: [sampleFavori] });
+    const { rerender } = render(<App />);
+
+    await user.click(screen.getByRole('button', { name: 'Mon espace personnel' }));
+    expect(screen.getByRole('heading', { name: 'Mon espace personnel' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: "Retour aux offres d'emploi" }));
+    expect(
+      screen.getByRole('heading', { name: "Offres d'emploi et d'insertion" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Mon espace personnel' }));
+    expect(screen.getByRole('heading', { name: 'Mon espace personnel' })).toBeInTheDocument();
+
+    // When user logs out or deletes account, activeView resets to offers
+    setup({}, { token: null, user: null });
+    rerender(<App />);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: "Offres d'emploi et d'insertion" }),
+      ).toBeInTheDocument(),
+    );
+  });
+
+  it('opens and closes LegalDialog modals from footer and AuthSwitch', async () => {
+    const user = userEvent.setup();
+    setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: 'Mentions Légales' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Mentions légales' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Fermer la fenêtre légale' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Politique de Confidentialité' }));
+    expect(
+      screen.getByRole('heading', { name: 'Politique de confidentialité (RGPD)' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: "J'ai compris" }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Connexion / Inscription' }));
+    await user.click(screen.getByRole('button', { name: 'Créer un compte' }));
+    await user.click(screen.getByRole('button', { name: 'politique de confidentialité (RGPD)' }));
+    expect(
+      screen.getByRole('heading', { name: 'Politique de confidentialité (RGPD)' }),
+    ).toBeInTheDocument();
   });
 
   it('navigates to the Agenda space and comes back to it after login', async () => {

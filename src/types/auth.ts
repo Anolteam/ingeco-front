@@ -12,12 +12,24 @@ export interface ChauffeurProfile {
   statut_activite: string;
 }
 
+export type StatutUsager =
+  | 'habitant'
+  | 'jeune'
+  | 'etudiant'
+  | 'demandeur_emploi'
+  | 'porteur_projet'
+  | 'senior';
+
 export interface UserRead {
   id_utilisateur: number;
   nom: string;
   prenom: string;
   email: string;
   telephone?: string | null;
+  date_naissance?: string | null;
+  commune_residence?: string | null;
+  statut?: string | null;
+  centres_interet?: string | null;
   type_profil: TypeProfil;
   date_creation: string;
   usager_profile?: UsagerProfile | null;
@@ -39,6 +51,37 @@ export interface RegisterUserDTO {
   consentement_rgpd: boolean;
   usager_profile?: UsagerProfile;
   chauffeur_profile?: ChauffeurProfile;
+}
+
+export interface UpdateUserDTO {
+  nom?: string;
+  prenom?: string;
+  telephone?: string | null;
+  date_naissance?: string | null;
+  commune_residence?: string | null;
+  statut?: string | null;
+  centres_interet?: string | null;
+  usager_profile?: UsagerProfile | null;
+  chauffeur_profile?: ChauffeurProfile | null;
+}
+
+export interface ChangePasswordDTO {
+  current_password: string;
+  new_password: string;
+}
+
+export interface ForgotPasswordDTO {
+  email: string;
+}
+
+export interface ForgotPasswordResponse {
+  message: string;
+  reset_token?: string | null;
+}
+
+export interface ResetPasswordDTO {
+  token: string;
+  new_password: string;
 }
 
 export interface TokenResponse {
