@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { usePagination } from '../../hooks/use-pagination';
 import type { UserRead } from '../../types/auth';
 import type {
@@ -8,6 +8,20 @@ import type {
   TypeContrat,
   UpdateOfferDTO,
 } from '../../types/offer';
+import { OfferDetail } from './offer-detail';
+import {
+  BanknoteIcon,
+  BriefcaseIcon,
+  BuildingIcon,
+  GraduationCapIcon,
+  HeartIcon,
+  MapPinIcon,
+  PencilIcon,
+  PlusIcon,
+  SearchIcon,
+  TrashIcon,
+} from './offer-icons';
+import { CONTRACT_BADGE_STYLES, CONTRACT_OPTIONS, STATUS_LABELS } from './offer-labels';
 import {
   Pagination,
   PaginationContent,
@@ -29,30 +43,6 @@ export interface JobListingProps {
   onUpdateOffer?: (id: number, dto: UpdateOfferDTO) => Promise<void>;
   onDeleteOffer?: (id: number) => Promise<void>;
 }
-
-const CONTRACT_OPTIONS: readonly TypeContrat[] = [
-  'CDI',
-  'CDD',
-  'Alternance',
-  'Stage',
-  'Immersion PMSMP',
-  'Temps partiel',
-];
-
-const CONTRACT_BADGE_STYLES: Record<TypeContrat, string> = {
-  CDI: 'bg-brand-50 text-brand-700 border-teal-200',
-  CDD: 'bg-sky-50 text-sky-700 border-sky-200',
-  Alternance: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  Stage: 'bg-amber-50 text-amber-700 border-amber-200',
-  'Immersion PMSMP': 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  'Temps partiel': 'bg-slate-100 text-slate-700 border-slate-200',
-};
-
-const STATUS_LABELS: Record<StatutOffre, string> = {
-  active: 'Ouverte',
-  draft: 'Brouillon',
-  closed: 'Clôturée',
-};
 
 interface OfferFormValues {
   intitule_poste: string;
@@ -137,8 +127,19 @@ export function JobListing({
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [togglingFavoriteId, setTogglingFavoriteId] = useState<number | null>(null);
+  const [selectedOfferId, setSelectedOfferId] = useState<number | null>(null);
+  // Offer whose card gets keyboard focus back when the reader leaves its detail page.
+  const returnFocusId = useRef<number | null>(null);
 
   const canCreate = canUserCreateOffer(currentUser);
+
+  useEffect(() => {
+    if (selectedOfferId !== null || returnFocusId.current === null) {
+      return;
+    }
+    document.getElementById(offerTriggerId(returnFocusId.current))?.focus();
+    returnFocusId.current = null;
+  }, [selectedOfferId]);
 
   const filteredOffers = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -274,6 +275,23 @@ export function JobListing({
       setTogglingFavoriteId(null);
     }
   };
+
+  const openDetail = (offerId: number) => {
+    returnFocusId.current = offerId;
+    setSelectedOfferId(offerId);
+  };
+
+  const closeDetail = () => {
+    setSelectedOfferId(null);
+  };
+
+  if (selectedOfferId !== null) {
+    const selectedOffer = offers.find((offer) => offer.id_offre === selectedOfferId);
+    if (selectedOffer) {
+      return <OfferDetail offer={selectedOffer} onBack={closeDetail} />;
+    }
+    return <OfferNotFound onBack={closeDetail} />;
+  }
 
   return (
     <section
@@ -418,6 +436,7 @@ export function JobListing({
                 onToggleFavorite={
                   onToggleFavorite ? () => void handleToggleFavorite(offer.id_offre) : undefined
                 }
+                onOpen={() => openDetail(offer.id_offre)}
                 onEdit={() => openEditForm(offer)}
                 onDelete={() => void handleDelete(offer.id_offre)}
               />
@@ -732,6 +751,32 @@ function OfferEditorForm({
   );
 }
 
+function offerTriggerId(offerId: number): string {
+  return `offer-open-${offerId}`;
+}
+
+function OfferNotFound({ onBack }: { onBack: () => void }) {
+  return (
+    <section
+      data-slot="offer-not-found"
+      aria-labelledby="offer-not-found-heading"
+      className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center space-y-4"
+    >
+      <h2 id="offer-not-found-heading" className="text-lg font-bold text-slate-900">
+        Cette offre n&apos;est plus disponible
+      </h2>
+      <p className="text-sm text-slate-600">Elle a peut-être été retirée par le recruteur.</p>
+      <button
+        type="button"
+        onClick={onBack}
+        className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 transition focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2"
+      >
+        Retour aux offres
+      </button>
+    </section>
+  );
+}
+
 interface JobListingCardProps {
   offer: Offer;
   canManage: boolean;
@@ -740,6 +785,7 @@ interface JobListingCardProps {
   isFavorite: boolean;
   isTogglingFavorite: boolean;
   onToggleFavorite?: () => void;
+  onOpen: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
@@ -752,6 +798,7 @@ function JobListingCard({
   isFavorite,
   isTogglingFavorite,
   onToggleFavorite,
+  onOpen,
   onEdit,
   onDelete,
 }: JobListingCardProps) {
@@ -760,7 +807,8 @@ function JobListingCard({
   return (
     <article
       data-slot="job-listing-card"
-      className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-teal-300 hover:shadow-md space-y-4"
+      aria-labelledby={offerTriggerId(offer.id_offre)}
+      className="group relative rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm transition hover:border-teal-300 hover:shadow-md focus-within:border-teal-300 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -791,9 +839,20 @@ function JobListingCard({
           data-slot="job-listing-title"
           className="text-lg font-bold text-slate-900 tracking-tight"
         >
-          {offer.intitule_poste}
+          {/* The ::after layer stretches this button over the whole card: one big touch target. */}
+          <button
+            type="button"
+            id={offerTriggerId(offer.id_offre)}
+            onClick={onOpen}
+            className="text-left rounded-md hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 after:absolute after:inset-0 after:rounded-2xl after:content-['']"
+          >
+            {offer.intitule_poste}
+          </button>
         </h3>
-        <p data-slot="job-listing-body" className="text-sm leading-relaxed text-slate-600">
+        <p
+          data-slot="job-listing-body"
+          className="text-sm leading-relaxed text-slate-600 line-clamp-3"
+        >
           {offer.description}
         </p>
       </div>
@@ -850,8 +909,12 @@ function JobListingCard({
           )}
         </div>
 
+        <span aria-hidden="true" className="text-sm font-semibold text-brand-700">
+          Voir l&apos;offre →
+        </span>
+
         {(onToggleFavorite || canManage) && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="relative z-10 flex flex-wrap items-center gap-2">
             {onToggleFavorite && (
               <button
                 type="button"
@@ -903,211 +966,5 @@ function JobListingCard({
         )}
       </div>
     </article>
-  );
-}
-
-function BriefcaseIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
-      <rect width="20" height="14" x="2" y="6" rx="2" />
-    </svg>
-  );
-}
-
-function BuildingIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" />
-      <path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" />
-      <path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" />
-      <path d="M10 6h4" />
-      <path d="M10 10h4" />
-      <path d="M10 14h4" />
-      <path d="M10 18h4" />
-    </svg>
-  );
-}
-
-function MapPinIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
-      <circle cx="12" cy="10" r="3" />
-    </svg>
-  );
-}
-
-function BanknoteIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect width="20" height="12" x="2" y="6" rx="2" />
-      <circle cx="12" cy="12" r="2" />
-      <path d="M6 12h.01M18 12h.01" />
-    </svg>
-  );
-}
-
-function GraduationCapIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" />
-      <path d="M22 10v6" />
-      <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
-    </svg>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3" />
-    </svg>
-  );
-}
-
-function PlusIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M5 12h14" />
-      <path d="M12 5v14" />
-    </svg>
-  );
-}
-
-function PencilIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
-    </svg>
-  );
-}
-
-function TrashIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M3 6h18" />
-      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-    </svg>
-  );
-}
-
-function HeartIcon({ filled }: { filled: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill={filled ? 'currentColor' : 'none'}
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-    </svg>
   );
 }

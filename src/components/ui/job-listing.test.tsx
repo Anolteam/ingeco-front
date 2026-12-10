@@ -325,4 +325,104 @@ describe('JobListing', () => {
     await user.click(unsavedBtn);
     expect(onToggleFavorite).toHaveBeenCalledWith(2);
   });
+
+  it('opens the detail page of an offer and comes back to the same place in the list', async () => {
+    const user = userEvent.setup();
+    render(<JobListing offers={sampleOffers} />);
+
+    await user.click(screen.getByRole('button', { name: 'Alternance' }));
+    await user.click(screen.getByRole('button', { name: 'Développeur web alternance' }));
+
+    const detail = screen.getByRole('article', { name: 'Développeur web alternance' });
+    expect(detail).toHaveAttribute('data-slot', 'offer-detail');
+    expect(screen.getByRole('heading', { level: 2, name: 'Développeur web alternance' })).toHaveFocus();
+    expect(screen.queryByLabelText('Rechercher une offre')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Retour aux offres' }));
+
+    const trigger = screen.getByRole('button', { name: 'Développeur web alternance' });
+    expect(trigger).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Alternance' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText('Préparateur de commandes logistique')).not.toBeInTheDocument();
+  });
+
+  it('names each card after its offer and keeps management buttons separate from opening it', async () => {
+    const onUpdateOffer = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(
+      <JobListing
+        offers={sampleOffers}
+        currentUser={makeUser(99, 'admin')}
+        onUpdateOffer={onUpdateOffer}
+      />,
+    );
+
+    expect(screen.getByRole('article', { name: 'Préparateur de commandes logistique' })).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Modifier Préparateur de commandes logistique' }),
+    );
+    expect(screen.getByRole('heading', { name: "Modifier l'offre d'emploi" })).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="offer-detail"]')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Rechercher une offre')).toBeInTheDocument();
+  });
+
+  it('tells the reader when the opened offer has been removed in the meantime', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<JobListing offers={sampleOffers} />);
+
+    await user.click(screen.getByRole('button', { name: 'Préparateur de commandes logistique' }));
+    rerender(<JobListing offers={[sampleOffers[1]]} />);
+
+    expect(
+      screen.getByRole('heading', { name: "Cette offre n'est plus disponible" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Retour aux offres' }));
+
+    expect(screen.getByRole('heading', { name: "Offres d'emploi et d'insertion" })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Développeur web alternance' })).toBeInTheDocument();
+  });
+
+  it('ignores a delete click when no delete handler is provided', async () => {
+    const user = userEvent.setup();
+    render(<JobListing offers={sampleOffers} currentUser={makeUser(99, 'admin')} />);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Supprimer Préparateur de commandes logistique' }),
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Supprimer Préparateur de commandes logistique' }),
+    ).toBeEnabled();
+    expect(screen.getByText('Préparateur de commandes logistique')).toBeInTheDocument();
+  });
+
+  it('edits an offer without optional fields and shows a generic message for unknown errors', async () => {
+    const onUpdateOffer = vi.fn().mockRejectedValue('network down');
+    const user = userEvent.setup();
+    render(
+      <JobListing
+        offers={sampleOffers}
+        currentUser={makeUser(99, 'admin')}
+        onUpdateOffer={onUpdateOffer}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Modifier Développeur web alternance' }));
+
+    expect(screen.getByLabelText('Salaire')).toHaveValue('');
+    expect(screen.getByLabelText("Niveau d'étude requis")).toHaveValue('');
+    expect(screen.getByLabelText('Contact recruteur')).toHaveValue('');
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer les modifications' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Une erreur est survenue lors de l'enregistrement.",
+    );
+    expect(onUpdateOffer).toHaveBeenCalledWith(
+      2,
+      expect.objectContaining({ salaire: null, niveau_etude_requis: null, contact_recruteur: null }),
+    );
+  });
 });

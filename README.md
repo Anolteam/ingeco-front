@@ -67,6 +67,16 @@ En CI, le job `integration` clone `Anolteam/ingeco-back` (même branche si elle 
 |---|---|
 | `BACK_REPO_TOKEN` | PAT fine-grained avec accès **Contents : Read** sur `Anolteam/ingeco-back` |
 
+## Espace 2 — Emploi et Opportunités
+
+Onglet « Emploi » de la barre de navigation (`src/components/ui/job-listing.tsx`).
+
+- Liste des offres : recherche par mot-clé, filtre par type de contrat, pagination. Profils partenaire et admin : publication, modification et suppression.
+- Vue détaillée (`offer-detail.tsx`) : toute la carte est cliquable et ouvre la page de l'offre (description complète, mots-clés, salaire, niveau d'étude, dates, contact). Un e-mail ou un numéro de téléphone devient un lien « Écrire à » ou « Appeler le ».
+- Mobile first : une colonne sur téléphone et tablette, avec « En bref » et le contact avant la description ; deux colonnes à partir de `lg`.
+- Accessibilité : chaque carte est nommée par son titre, le focus va au titre de l'offre à l'ouverture et revient sur la carte au retour, les icônes décoratives sont masquées aux lecteurs d'écran (`aria-hidden`), zones tactiles d'au moins 44 px.
+- Libellés et icônes partagés : `offer-labels.ts`, `offer-icons.tsx`. Scénarios E2E : `e2e/projects.spec.ts`, `e2e/offer-detail.spec.ts` (clavier seul, téléphone, tablette).
+
 ## Espace 8 — Agenda et Actualités
 
 Accessible depuis l'onglet « Agenda et actualités » de la barre de navigation (`src/components/agenda/`).
