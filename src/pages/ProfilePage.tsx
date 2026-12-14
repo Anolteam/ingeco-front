@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Bookmark,
   ClipboardList,
+  Download,
   LogOut,
   Navigation,
   Scale,
@@ -104,6 +105,8 @@ export interface ProfilePageProps {
   onOpenMobilite: () => void;
   onOpenModeration?: () => void;
   onOpenPrivacy?: () => void;
+  canInstallApp?: boolean;
+  onInstallApp?: () => Promise<unknown>;
   onLogout?: () => void;
 }
 
@@ -117,6 +120,8 @@ export function ProfilePage({
   onOpenMobilite,
   onOpenModeration,
   onOpenPrivacy,
+  canInstallApp = false,
+  onInstallApp,
   onLogout,
 }: ProfilePageProps) {
   const initials = `${user.prenom.charAt(0)}${user.nom.charAt(0)}`.toUpperCase();
@@ -271,6 +276,13 @@ export function ProfilePage({
                 <Button variant="secondary" fullWidth onClick={onOpenPrivacy}>
                   <Scale size={16} strokeWidth={1.75} aria-hidden="true" />
                   Mes droits RGPD &amp; Cookies
+                </Button>
+              )}
+
+              {canInstallApp && onInstallApp && (
+                <Button variant="primary" fullWidth onClick={() => void onInstallApp()}>
+                  <Download size={16} strokeWidth={1.75} aria-hidden="true" />
+                  Installer l&apos;application
                 </Button>
               )}
 

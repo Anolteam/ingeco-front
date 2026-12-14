@@ -7,12 +7,14 @@ import {
   type ServiceSubId,
 } from './components/layout/navigation';
 import { CookieConsentBanner } from './components/privacy/CookieConsentBanner';
+import { PwaInstallPrompt } from './components/pwa/PwaInstallPrompt';
 import { useAuth } from './hooks/useAuth';
 import { useDemarches } from './hooks/useDemarches';
 import { useFavoris } from './hooks/useFavoris';
 import { useMobiliteCatalog } from './hooks/useMobiliteCatalog';
 import { useOffers } from './hooks/useOffers';
 import { usePrivacyConsent } from './hooks/usePrivacyConsent';
+import { usePwaInstall } from './hooks/usePwaInstall';
 import { useTheme } from './hooks/useTheme';
 import { useUserLocation } from './hooks/useUserLocation';
 import { AgendaPage } from './pages/AgendaPage';
@@ -38,6 +40,7 @@ export function App() {
   const [activeService, setActiveService] = useState<ServiceSubId | null>(null);
 
   const { theme, resolvedTheme, cycleTheme } = useTheme();
+  const pwaInstall = usePwaInstall();
   const { offers, loading: offersLoading, error: offersError, addOffer, editOffer, removeOffer } =
     useOffers();
   const {
@@ -161,6 +164,8 @@ export function App() {
           onOpenMobilite={() => selectTab('mobilite')}
           onOpenModeration={() => setActiveView('moderation')}
           onOpenPrivacy={() => setActiveView('droits-rgpd')}
+          canInstallApp={pwaInstall.canPromptNative}
+          onInstallApp={pwaInstall.promptInstall}
           onLogout={() => {
             setLastTab('accueil');
             setActiveView('accueil');
@@ -293,6 +298,14 @@ export function App() {
           clearFeedback();
           setActiveView('droits-rgpd');
         }}
+      />
+
+      <PwaInstallPrompt
+        canPromptNative={pwaInstall.canPromptNative}
+        canShowIosGuide={pwaInstall.canShowIosGuide}
+        dismissed={pwaInstall.dismissed}
+        onPromptInstall={pwaInstall.promptInstall}
+        onDismiss={pwaInstall.dismiss}
       />
     </AppShell>
   );
