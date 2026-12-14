@@ -3,10 +3,8 @@ import {
   Calendar,
   Compass,
   GraduationCap,
-  HeartHandshake,
   Laptop,
   Navigation,
-  Rocket,
   type LucideIcon,
 } from 'lucide-react';
 import { FIGMA_ASSETS } from '../../assets/figma';
@@ -67,26 +65,6 @@ export const SPACES_CATALOG: readonly SpaceDefinition[] = [
   },
   {
     number: '05',
-    id: 'direct-depannage',
-    title: "Service de proximité - Depann'Age",
-    summary: 'Aide ménagère, courses solidaires et petits travaux à domicile à tarif solidaire.',
-    image: FIGMA_ASSETS.spaceDepannage,
-    serviceId: 'depannage',
-    icon: HeartHandshake,
-    keywords: 'ménage courses bricolage domicile senior aide proximité apa',
-  },
-  {
-    number: '06',
-    id: 'entrepreneuriat',
-    title: 'Entrepreneuriat',
-    summary: "De l'idée à l'immatriculation, avec les réseaux du 93.",
-    image: FIGMA_ASSETS.spaceEntrepreneuriat,
-    serviceId: 'entrepreneuriat',
-    icon: Rocket,
-    keywords: 'entreprise projet création adie bge micro-entreprise mentorat',
-  },
-  {
-    number: '07',
     id: 'mobilite-inclusive',
     title: 'Mobilité inclusive',
     summary: 'Se déplacer pour travailler ou se former : carte, aides et transport solidaire.',
@@ -96,7 +74,7 @@ export const SPACES_CATALOG: readonly SpaceDefinition[] = [
     keywords: 'mobilité transport navigo vélo garage permis trajet chauffeur',
   },
   {
-    number: '08',
+    number: '06',
     id: 'agenda-actualites',
     title: 'Agenda & actualités',
     summary: 'Les nouvelles du territoire et les prochains rendez-vous.',

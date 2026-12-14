@@ -75,9 +75,13 @@ describe('HomePage', () => {
     expect(onOpenService).toHaveBeenCalledWith('formation');
 
     await user.clear(searchInput);
+    await user.type(searchInput, 'Erasmus');
+    await user.click(screen.getByRole('button', { name: /Hub jeunesse/i }));
+    expect(onOpenService).toHaveBeenCalledWith('jeunesse');
+
+    await user.clear(searchInput);
     await user.type(searchInput, 'Depann');
-    await user.click(screen.getByRole('button', { name: /Service de proximité - Depann'Age/i }));
-    expect(onOpenService).toHaveBeenCalledWith('depannage');
+    expect(screen.queryByRole('button', { name: /Depann'Age/i })).not.toBeInTheDocument();
 
     await user.clear(searchInput);
     await user.type(searchInput, 'inexistantxyz');

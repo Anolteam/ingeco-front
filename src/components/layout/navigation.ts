@@ -5,9 +5,7 @@ export type PrimaryTabId = NavTabId | 'offers' | 'mobilite';
 export type ServiceSubId =
   | 'formation'
   | 'jeunesse'
-  | 'numerique'
-  | 'depannage'
-  | 'entrepreneuriat';
+  | 'numerique';
 export type AppView =
   | PrimaryTabId
   | 'auth'

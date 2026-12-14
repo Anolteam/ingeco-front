@@ -8,16 +8,14 @@ This document provides system, business, and architectural context for AI agents
 
 **INGECO CONNECT** is a territorial digital multi-service platform for **INGECO TERRITOIRES** in **Seine-Saint-Denis (93), France**. The platform targets young individuals and adults in professional and social integration, project creators, and local residents.
 
-The platform is designed around 9 key user spaces:
+The platform is designed around 7 key user spaces:
 1. **Mon Espace Personnel**: Authentication, user profile, application history, saved bookmarks.
 2. **Emploi et Opportunités**: Job board, apprenticeships, career briefs for local high-demand sectors.
 3. **Formation - Potentiel Réussite**: Training catalog, soft skills workshops, digital literacy, FLE.
 4. **HUB JEUNESSE**: Dedicated youth support (16–25), CV reviews, financial assistance directory, Erasmus+.
 5. **Espace de Travail & Accès Numérique**: Computer and coworking room reservations, AI literacy tools.
-6. **Services de Proximité - Direct Dépann'Age**: Home assistance, emergency repairs, solidarity errands.
-7. **Entrepreneuriat**: Startup kits, business plan guides, local mentoring networks.
-8. **Agenda & Actualités**: Dynamic event schedule, workshops, masterclasses, regional news.
-9. **Mobilité Inclusive & Transport Solidaire**: Inclusive mobility support, solidarity ride booking, chauffeur tracking.
+6. **Agenda & Actualités**: Dynamic event schedule, workshops, masterclasses, regional news.
+7. **Mobilité Inclusive & Transport Solidaire**: Inclusive mobility support, solidarity ride booking, chauffeur tracking.
 
 ---
 

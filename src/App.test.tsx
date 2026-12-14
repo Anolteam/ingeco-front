@@ -206,9 +206,9 @@ describe('App navigation and unified map-first home', () => {
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Retour aux espaces' }));
-    await user.click(screen.getByRole('button', { name: /Service de proximité - Depann'Age/i }));
+    await user.click(screen.getByRole('button', { name: /Hub jeunesse/i }));
     expect(
-      screen.getByRole('heading', { name: "Services de Proximité · Direct Dépann'Age" }),
+      screen.getByRole('heading', { name: 'Hub Jeunesse (16-25 ans)' }),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Tous les espaces' }));

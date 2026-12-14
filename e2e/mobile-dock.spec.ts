@@ -54,16 +54,16 @@ test.describe('Unified Map Home, Mobile Clean Map, BottomDock & Desktop Nav', ()
     );
     expect(['light', 'dark']).toContain(resolvedAfterFirstClick);
 
-    await page.getByRole('button', { name: /Service de proximité - Depann'Age/i }).click();
-    await expect(
-      page.getByRole('heading', { name: "Services de Proximité · Direct Dépann'Age" }),
-    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /Depann'Age/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Entrepreneuriat/i })).toHaveCount(0);
 
-    await page.getByLabel("Adresse d'intervention (93)").fill('14 Rue Carnot, Aulnay-sous-Bois');
-    await page.getByLabel('Disponibilités souhaitées').fill('Mardi matin entre 9h et 12h');
-    await page.getByRole('button', { name: "Valider ma demande d'intervention" }).click();
+    await page.getByRole('button', { name: /Hub jeunesse/i }).click();
+    await expect(page.getByRole('heading', { name: 'Hub Jeunesse (16-25 ans)' })).toBeVisible();
 
-    await expect(page.getByText(/Votre demande pour .* est enregistrée/i)).toBeVisible();
+    await page.getByLabel('Commune ou quartier').fill('Saint-Denis');
+    await page.getByRole('button', { name: /Confirmer mon intérêt/i }).click();
+
+    await expect(page.getByText(/votre demande pour .* a été transmise au Hub Jeunesse/i)).toBeVisible();
   });
 
   test('desktop (1280x800): displays the same map-first Home features with floating top navigation pill', async ({
