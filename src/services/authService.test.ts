@@ -108,4 +108,43 @@ describe('authService', () => {
       body: JSON.stringify({ code: 'code-123' }),
     });
   });
+
+  it('updates profile, deletes account, and exports RGPD data', async () => {
+    mockedClient
+      .mockResolvedValueOnce({ success: true, data: { ...sampleUser, prenom: 'Nadia' } })
+      .mockResolvedValueOnce({ success: true, data: null })
+      .mockResolvedValueOnce({
+        success: true,
+        data: {
+          exported_at: '2026-12-13T18:00:00Z',
+          legal_basis_notice: 'RGPD Art. 15',
+          profile: sampleUser,
+          demarches: [],
+          favoris: [],
+          role_requests: [],
+          points_proposes: [],
+          live_tracking_policy: '15 min max',
+        },
+      });
+
+    const updated = await authService.updateMe('tok-u', { prenom: 'Nadia' });
+    expect(updated.prenom).toBe('Nadia');
+    expect(mockedClient).toHaveBeenNthCalledWith(
+      1,
+      '/auth/me',
+      expect.objectContaining({ method: 'PATCH', headers: { Authorization: 'Bearer tok-u' } }),
+    );
+
+    await authService.deleteMe('tok-u');
+    expect(mockedClient).toHaveBeenNthCalledWith(2, '/auth/me', {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer tok-u' },
+    });
+
+    const exported = await authService.exportMyData('tok-u');
+    expect(exported.profile.email).toBe(sampleUser.email);
+    expect(mockedClient).toHaveBeenNthCalledWith(3, '/auth/me/export', {
+      headers: { Authorization: 'Bearer tok-u' },
+    });
+  });
 });

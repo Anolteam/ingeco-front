@@ -118,6 +118,7 @@ describe('AuthPage', () => {
   it('redirects via configured OAuth provider with selected mode and role', async () => {
     const user = userEvent.setup();
     const onOAuthRedirect = vi.fn();
+    const onOpenPrivacy = vi.fn();
     mockedAuthService.getOAuthAuthorizeUrl.mockResolvedValue({
       provider: 'linkedin',
       authorization_url: 'https://www.linkedin.com/oauth/v2/authorization?state=abc',
@@ -127,10 +128,13 @@ describe('AuthPage', () => {
       <AuthPage
         {...baseProps}
         onOAuthRedirect={onOAuthRedirect}
+        onOpenPrivacy={onOpenPrivacy}
       />,
     );
 
     await waitFor(() => expect(mockedAuthService.getOAuthProviders).toHaveBeenCalledTimes(1));
+    await user.click(screen.getByRole('button', { name: 'Consulter mes droits RGPD & cookies' }));
+    expect(onOpenPrivacy).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: 'Continuer avec LinkedIn' }));
 
     await waitFor(() =>

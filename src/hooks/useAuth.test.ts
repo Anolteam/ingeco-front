@@ -9,6 +9,8 @@ vi.mock('../services/authService', () => ({
     register: vi.fn(),
     login: vi.fn(),
     getMe: vi.fn(),
+    getOAuthProviders: vi.fn(),
+    getOAuthAuthorizeUrl: vi.fn(),
     exchangeOAuthCode: vi.fn(),
   },
 }));
@@ -28,6 +30,7 @@ describe('useAuth', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     window.sessionStorage.clear();
+    window.history.replaceState({}, '', '/');
   });
 
   it('starts unauthenticated when sessionStorage has no token', () => {

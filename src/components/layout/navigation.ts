@@ -12,7 +12,8 @@ export type AppView =
   | PrimaryTabId
   | 'auth'
   | 'espace-chauffeur'
-  | 'moderation';
+  | 'moderation'
+  | 'droits-rgpd';
 
 export interface DockItem {
   id: NavTabId;

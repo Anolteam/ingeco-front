@@ -70,6 +70,7 @@ export interface AuthPageProps {
   onRegister: (data: RegisterUserDTO) => Promise<void>;
   onModeChange?: () => void;
   onOAuthRedirect?: (url: string) => void;
+  onOpenPrivacy?: () => void;
 }
 
 export function AuthPage({
@@ -85,6 +86,7 @@ export function AuthPage({
   onRegister,
   onModeChange,
   onOAuthRedirect,
+  onOpenPrivacy,
 }: AuthPageProps) {
   const [mode, setMode] = useState<AuthMode>('login');
   const [loginEmail, setLoginEmail] = useState('');
@@ -417,6 +419,18 @@ export function AuthPage({
                   </>
                 )}
               </p>
+
+              {onOpenPrivacy && (
+                <p className="text-center text-xs text-ink-muted">
+                  <button
+                    type="button"
+                    onClick={onOpenPrivacy}
+                    className="font-medium text-ink underline underline-offset-2 hover:text-brand"
+                  >
+                    Consulter mes droits RGPD &amp; cookies
+                  </button>
+                </p>
+              )}
             </div>
           </div>
         </div>

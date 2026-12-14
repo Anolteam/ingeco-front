@@ -7,6 +7,8 @@ import type {
   RegisterUserDTO,
   TokenResponse,
   TypeProfil,
+  UserDataExport,
+  UserProfileUpdateDTO,
   UserRead,
 } from '../types/auth';
 import type { ApiResponse } from '../types/project';
@@ -65,6 +67,35 @@ export const authService = {
     const res = await apiClient<ApiResponse<TokenResponse>>('/auth/oauth/exchange', {
       method: 'POST',
       body: JSON.stringify({ code }),
+    });
+    return res.data;
+  },
+
+  async updateMe(token: string, payload: UserProfileUpdateDTO): Promise<UserRead> {
+    const res = await apiClient<ApiResponse<UserRead>>('/auth/me', {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async deleteMe(token: string): Promise<void> {
+    await apiClient<ApiResponse<null>>('/auth/me', {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  },
+
+  async exportMyData(token: string): Promise<UserDataExport> {
+    const res = await apiClient<ApiResponse<UserDataExport>>('/auth/me/export', {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
     });
     return res.data;
   },

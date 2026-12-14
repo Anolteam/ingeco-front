@@ -95,3 +95,21 @@ export interface RoleRequestDecisionDTO {
   statut: 'approuvee' | 'refusee';
   commentaire_moderation?: string;
 }
+
+export interface UserProfileUpdateDTO {
+  nom?: string;
+  prenom?: string;
+  telephone?: string | null;
+  commune_residence?: string | null;
+}
+
+export interface UserDataExport {
+  exported_at: string;
+  legal_basis_notice: string;
+  profile: UserRead;
+  demarches: Array<Record<string, unknown>>;
+  favoris: Array<Record<string, unknown>>;
+  role_requests: Array<Record<string, unknown>>;
+  points_proposes: Array<Record<string, unknown>>;
+  live_tracking_policy: string;
+}

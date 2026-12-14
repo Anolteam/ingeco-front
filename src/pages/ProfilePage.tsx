@@ -5,6 +5,7 @@ import {
   ClipboardList,
   LogOut,
   Navigation,
+  Scale,
   Send,
   ShieldCheck,
 } from 'lucide-react';
@@ -102,6 +103,7 @@ export interface ProfilePageProps {
   onOpenWorkspace: () => void;
   onOpenMobilite: () => void;
   onOpenModeration?: () => void;
+  onOpenPrivacy?: () => void;
   onLogout?: () => void;
 }
 
@@ -114,6 +116,7 @@ export function ProfilePage({
   onOpenWorkspace,
   onOpenMobilite,
   onOpenModeration,
+  onOpenPrivacy,
   onLogout,
 }: ProfilePageProps) {
   const initials = `${user.prenom.charAt(0)}${user.nom.charAt(0)}`.toUpperCase();
@@ -261,6 +264,13 @@ export function ProfilePage({
                 <Button variant="secondary" fullWidth onClick={onOpenModeration}>
                   <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
                   Espace modération
+                </Button>
+              )}
+
+              {onOpenPrivacy && (
+                <Button variant="secondary" fullWidth onClick={onOpenPrivacy}>
+                  <Scale size={16} strokeWidth={1.75} aria-hidden="true" />
+                  Mes droits RGPD &amp; Cookies
                 </Button>
               )}
 

@@ -173,6 +173,10 @@ export function useAuth() {
     setSuccessMessage(null);
   }, []);
 
+  const updateUserProfileState = useCallback((updated: UserRead) => {
+    setUser(updated);
+  }, []);
+
   return {
     user,
     token,
@@ -182,6 +186,7 @@ export function useAuth() {
     login,
     register,
     logout,
+    updateUserProfileState,
     clearFeedback,
   };
 }

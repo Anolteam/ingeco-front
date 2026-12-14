@@ -6,11 +6,13 @@ import {
   type PrimaryTabId,
   type ServiceSubId,
 } from './components/layout/navigation';
+import { CookieConsentBanner } from './components/privacy/CookieConsentBanner';
 import { useAuth } from './hooks/useAuth';
 import { useDemarches } from './hooks/useDemarches';
 import { useFavoris } from './hooks/useFavoris';
 import { useMobiliteCatalog } from './hooks/useMobiliteCatalog';
 import { useOffers } from './hooks/useOffers';
+import { usePrivacyConsent } from './hooks/usePrivacyConsent';
 import { useTheme } from './hooks/useTheme';
 import { useUserLocation } from './hooks/useUserLocation';
 import { AgendaPage } from './pages/AgendaPage';
@@ -19,6 +21,7 @@ import { ChauffeurWorkspacePage } from './pages/ChauffeurWorkspacePage';
 import { EmploiPage } from './pages/EmploiPage';
 import { MobilitePage } from './pages/MobilitePage';
 import { ModerationPage } from './pages/ModerationPage';
+import { PrivacyPage } from './pages/PrivacyPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ServicesPage } from './pages/ServicesPage';
 
@@ -46,11 +49,15 @@ export function App() {
     login,
     register,
     logout,
+    updateUserProfileState,
     clearFeedback,
   } = useAuth();
+  const privacyConsent = usePrivacyConsent();
   const { demarches, submitDemarche } = useDemarches(token);
   const { favoris, isFavorite, toggleFavorite } = useFavoris(token);
-  const userLocation = useUserLocation({ autoLocate: true });
+  const userLocation = useUserLocation({
+    autoLocate: privacyConsent.consent.geolocation,
+  });
   const mobiliteCatalog = useMobiliteCatalog(token);
 
   const effectiveView: AppView =
@@ -104,6 +111,10 @@ export function App() {
           await register(data);
         }}
         onModeChange={clearFeedback}
+        onOpenPrivacy={() => {
+          clearFeedback();
+          setActiveView('droits-rgpd');
+        }}
       />
     );
   }
@@ -129,6 +140,10 @@ export function App() {
         clearFeedback();
         setActiveView('moderation');
       }}
+      onOpenPrivacy={() => {
+        clearFeedback();
+        setActiveView('droits-rgpd');
+      }}
       onLogout={() => {
         setLastTab('accueil');
         setActiveView('accueil');
@@ -145,6 +160,7 @@ export function App() {
           onOpenWorkspace={() => setActiveView('espace-chauffeur')}
           onOpenMobilite={() => selectTab('mobilite')}
           onOpenModeration={() => setActiveView('moderation')}
+          onOpenPrivacy={() => setActiveView('droits-rgpd')}
           onLogout={() => {
             setLastTab('accueil');
             setActiveView('accueil');
@@ -164,6 +180,23 @@ export function App() {
           }}
           onRefreshMobilityCatalog={mobiliteCatalog.refresh}
           onBack={() => setActiveView('profil')}
+        />
+      ) : effectiveView === 'droits-rgpd' ? (
+        <PrivacyPage
+          user={user}
+          token={token}
+          consent={privacyConsent.consent}
+          onSavePreferences={privacyConsent.savePreferences}
+          onClearLocation={userLocation.clearLocation}
+          onBack={() => setActiveView(lastTab)}
+          onOpenAuth={openAuth}
+          onUserUpdated={updateUserProfileState}
+          onAccountDeleted={() => {
+            userLocation.clearLocation();
+            logout();
+            setLastTab('accueil');
+            setActiveView('accueil');
+          }}
         />
       ) : effectiveView === 'espace-chauffeur' && user && token ? (
         <ChauffeurWorkspacePage
@@ -250,6 +283,17 @@ export function App() {
           catalogState={mobiliteCatalog}
         />
       )}
+
+      <CookieConsentBanner
+        consent={privacyConsent.consent}
+        onAcceptAll={privacyConsent.acceptAll}
+        onRejectOptional={privacyConsent.rejectOptional}
+        onSavePreferences={privacyConsent.savePreferences}
+        onOpenPrivacyPage={() => {
+          clearFeedback();
+          setActiveView('droits-rgpd');
+        }}
+      />
     </AppShell>
   );
 }

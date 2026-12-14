@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { ChevronDown, LogOut, Navigation, ShieldCheck, User } from 'lucide-react';
+import { ChevronDown, LogOut, Navigation, Scale, ShieldCheck, User } from 'lucide-react';
 import type { ResolvedTheme, ThemePreference } from '../../hooks/useTheme';
 import type { UserRead } from '../../types/auth';
 import { Button, ThemeToggle } from '../ui';
@@ -19,6 +19,7 @@ export interface TopBarProps {
   onOpenProfile: () => void;
   onOpenChauffeurWorkspace: () => void;
   onOpenModeration?: () => void;
+  onOpenPrivacy?: () => void;
   onLogout: () => void;
 }
 
@@ -36,6 +37,7 @@ export function TopBar({
   onOpenProfile,
   onOpenChauffeurWorkspace,
   onOpenModeration,
+  onOpenPrivacy,
   onLogout,
 }: TopBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -163,6 +165,21 @@ export function TopBar({
                     <span>Espace modération</span>
                   </button>
                 )}
+
+                {onOpenPrivacy && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onOpenPrivacy();
+                    }}
+                    className="flex min-h-[44px] w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm font-semibold text-ink transition-colors duration-[var(--transition-duration)] hover:bg-surface-200 focus-visible:bg-surface-200"
+                  >
+                    <Scale size={16} strokeWidth={1.75} aria-hidden="true" className="text-brand" />
+                    <span>Droits &amp; RGPD</span>
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -182,10 +199,24 @@ export function TopBar({
           </Button>
         </>
       ) : (
-        <Button variant="cta" size="sm" onClick={onOpenAuth} className="min-h-[44px]">
-          <span className="hidden sm:inline">Connexion / Inscription</span>
-          <span className="sm:hidden">Connexion</span>
-        </Button>
+        <>
+          {onOpenPrivacy && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onOpenPrivacy}
+              aria-label="Droits RGPD et cookies"
+              className="min-h-[44px]"
+            >
+              <Scale size={15} strokeWidth={1.75} aria-hidden="true" />
+              <span className="hidden lg:inline">RGPD</span>
+            </Button>
+          )}
+          <Button variant="cta" size="sm" onClick={onOpenAuth} className="min-h-[44px]">
+            <span className="hidden sm:inline">Connexion / Inscription</span>
+            <span className="sm:hidden">Connexion</span>
+          </Button>
+        </>
       )}
     </div>
   );
