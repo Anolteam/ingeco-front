@@ -1,125 +1,78 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { NewsFeed } from './NewsFeed';
 import { makeActualite } from '../../test/agendaFixtures';
-import type { UserRead } from '../../types/auth';
-
-const longText = 'Les conseillers de la Mission Locale viennent dans les quartiers. '.repeat(5);
-
-const actualites = [
-  makeActualite(),
-  makeActualite({
-    id_actualite: 2,
-    titre: 'Navigo Solidarité',
-    contenu: longText,
-    categorie: 'nouveaute_partenaire',
-    source: null,
-    image_url: 'https://example.org/navigo.jpg',
-    created_by: 7,
-  }),
-];
-
-const makeUser = (type_profil: UserRead['type_profil'], id = 1): UserRead => ({
-  id_utilisateur: id,
-  nom: 'Test',
-  prenom: 'User',
-  email: 'user@example.com',
-  type_profil,
-  date_creation: '2026-11-16',
-});
+import { mockAdminUser, mockUsagerUser } from '../../test/mobiliteFixtures';
+import { NewsFeed } from './NewsFeed';
 
 describe('NewsFeed', () => {
-  it('filters by category and expands long articles', async () => {
+  it('filters news by category and handles loading/empty states', async () => {
     const user = userEvent.setup();
-    render(
+    const { rerender } = render(
       <NewsFeed
-        actualites={actualites}
+        actualites={[
+          makeActualite({ id_actualite: 1, titre: 'Salon emploi 93', categorie: 'alerte_recrutement' }),
+          makeActualite({ id_actualite: 2, titre: 'Fête territoriale', categorie: 'article' }),
+        ]}
         loading={false}
-        currentUser={null}
-        onCreate={vi.fn()}
-        onDelete={vi.fn()}
+        canPublish={false}
+        user={mockUsagerUser}
+        onAddActualite={vi.fn()}
+        onDeleteActualite={vi.fn()}
       />,
     );
 
-    expect(screen.getAllByRole('article')).toHaveLength(2);
-    expect(screen.queryByRole('button', { name: 'Publier une actualité' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Supprimer/ })).toBeNull();
-
-    const toggle = screen.getByRole('button', { name: 'Lire la suite' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await user.click(toggle);
-    expect(screen.getByRole('button', { name: 'Réduire' })).toHaveAttribute('aria-expanded', 'true');
-    await user.click(screen.getByRole('button', { name: 'Réduire' }));
-
+    expect(screen.getByText('Salon emploi 93')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'On recrute' }));
-    expect(screen.getAllByRole('article')).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: 'Article' }));
-    expect(screen.getByText('Aucune actualité pour le moment.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Toutes' }));
-    expect(screen.getAllByRole('article')).toHaveLength(2);
-  });
+    expect(screen.queryByText('Fête territoriale')).not.toBeInTheDocument();
 
-  it('shows a loading state', () => {
-    render(
-      <NewsFeed actualites={[]} loading currentUser={null} onCreate={vi.fn()} onDelete={vi.fn()} />,
+    await user.click(screen.getByRole('button', { name: 'Partenaires' }));
+    expect(screen.getByText('Aucune actualité dans cette catégorie')).toBeInTheDocument();
+
+    rerender(
+      <NewsFeed
+        actualites={[]}
+        loading
+        canPublish={false}
+        user={null}
+        onAddActualite={vi.fn()}
+        onDeleteActualite={vi.fn()}
+      />,
     );
     expect(screen.getByRole('status')).toHaveTextContent('Chargement des actualités');
   });
 
-  it('lets partners publish and delete their own news, admins delete any', async () => {
-    const onCreate = vi.fn().mockResolvedValue(undefined);
-    const onDelete = vi.fn().mockResolvedValue(undefined);
+  it('allows authorized users to publish and delete actualites', async () => {
     const user = userEvent.setup();
-    const { rerender } = render(
+    const onAdd = vi.fn().mockResolvedValue(undefined);
+    const onDelete = vi.fn().mockResolvedValue(undefined);
+
+    render(
       <NewsFeed
-        actualites={actualites}
+        actualites={[makeActualite({ id_actualite: 7, titre: 'Alerte transport', categorie: 'article' })]}
         loading={false}
-        currentUser={makeUser('partenaire', 1)}
-        onCreate={onCreate}
-        onDelete={onDelete}
+        canPublish
+        user={mockAdminUser}
+        onAddActualite={onAdd}
+        onDeleteActualite={onDelete}
       />,
     );
 
-    expect(screen.getAllByRole('button', { name: /Supprimer l'actualité/ })).toHaveLength(1);
-    await user.click(
-      screen.getByRole('button', { name: "Supprimer l'actualité La logistique recrute à Saint-Denis" }),
-    );
-    expect(onDelete).toHaveBeenCalledWith(1);
-
     await user.click(screen.getByRole('button', { name: 'Publier une actualité' }));
-    await user.click(screen.getByRole('button', { name: 'Annuler' }));
-    await user.click(screen.getByRole('button', { name: 'Publier une actualité' }));
-    await user.type(screen.getByLabelText("Titre de l'actualité"), 'Forum emploi');
+    await user.type(screen.getByLabelText(/Titre de l'actualité/i), 'Nouveau forum');
     await user.selectOptions(screen.getByLabelText('Catégorie'), 'alerte_recrutement');
-    await user.type(screen.getByLabelText('Source (partenaire)'), 'Mairie');
-    await user.type(screen.getByLabelText('Texte (phrases courtes)'), 'Venez nombreux.');
+    await user.type(screen.getByLabelText('Partenaire ou source'), 'Mission Locale');
+    await user.type(screen.getByLabelText('Contenu'), 'Rendez-vous jeudi matin.');
     await user.click(screen.getByRole('button', { name: "Publier l'actualité" }));
-    expect(onCreate).toHaveBeenCalledWith({
-      titre: 'Forum emploi',
-      contenu: 'Venez nombreux.',
+
+    expect(onAdd).toHaveBeenCalledWith({
+      titre: 'Nouveau forum',
       categorie: 'alerte_recrutement',
-      source: 'Mairie',
+      source: 'Mission Locale',
+      contenu: 'Rendez-vous jeudi matin.',
     });
-    expect(screen.queryByRole('form', { name: 'Publier une actualité' })).toBeNull();
 
-    onCreate.mockRejectedValueOnce(new Error('403'));
-    await user.click(screen.getByRole('button', { name: 'Publier une actualité' }));
-    await user.type(screen.getByLabelText("Titre de l'actualité"), 'Titre');
-    await user.type(screen.getByLabelText('Texte (phrases courtes)'), 'Texte');
-    await user.click(screen.getByRole('button', { name: "Publier l'actualité" }));
-    expect(onCreate).toHaveBeenLastCalledWith(expect.objectContaining({ source: null }));
-    expect(screen.getByRole('form', { name: 'Publier une actualité' })).toBeInTheDocument();
-
-    rerender(
-      <NewsFeed
-        actualites={actualites}
-        loading={false}
-        currentUser={makeUser('admin', 50)}
-        onCreate={onCreate}
-        onDelete={onDelete}
-      />,
-    );
-    expect(screen.getAllByRole('button', { name: /Supprimer l'actualité/ })).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Supprimer' }));
+    expect(onDelete).toHaveBeenCalledWith(7);
   });
 });

@@ -1,179 +1,182 @@
+import { Calendar, CheckCircle2, MapPin, Trash2 } from 'lucide-react';
+import { Badge, Button, Card, CardContent, CardFooter, CardHeader, CardTitle } from '../ui';
 import type { Evenement } from '../../types/agenda';
-import { formatEventSchedule, hasStarted, isFinished } from './calendar-utils';
-import {
-  FORMAT_LABELS,
-  PRIMARY_BUTTON_CLASS,
-  PUBLIC_LABELS,
-  SECONDARY_BUTTON_CLASS,
-  TYPE_EVENEMENT_META,
-} from './labels';
+import { formatEventSchedule, isFinished, parseLocalDateTime } from '../../utils/calendar';
+import { formatDistanceKm } from '../../utils/proximity';
+import { TYPE_EVENEMENT_META } from './labels';
+
+const SHORT_MONTHS = [
+  'janv.',
+  'févr.',
+  'mars',
+  'avr.',
+  'mai',
+  'juin',
+  'juil.',
+  'août',
+  'sept.',
+  'oct.',
+  'nov.',
+  'déc.',
+];
 
 export interface EventCardProps {
   evenement: Evenement;
-  isAuthenticated: boolean;
   isRegistered: boolean;
-  pending?: boolean;
-  canDelete?: boolean;
-  now?: Date;
+  isSignedIn: boolean;
+  canManage: boolean;
+  pending: boolean;
+  distanceKm?: number | null;
+  isNearby?: boolean;
   onRegister: (id: number) => void;
-  onCancel: (id: number) => void;
+  onCancelRegistration: (id: number) => void;
+  onDelete: (id: number) => void;
   onLoginRequest: () => void;
-  onDelete?: (id: number) => void;
 }
 
 export function EventCard({
   evenement,
-  isAuthenticated,
   isRegistered,
-  pending = false,
-  canDelete = false,
-  now,
+  isSignedIn,
+  canManage,
+  pending,
+  distanceKm = null,
+  isNearby = false,
   onRegister,
-  onCancel,
-  onLoginRequest,
+  onCancelRegistration,
   onDelete,
+  onLoginRequest,
 }: EventCardProps) {
   const meta = TYPE_EVENEMENT_META[evenement.type_evenement];
-  const headingId = `evenement-${evenement.id_evenement}-titre`;
-  const finished = isFinished(evenement, now);
-  const started = hasStarted(evenement, now);
-
-  const renderAction = () => {
-    if (finished) {
-      return <p className="text-sm font-medium text-slate-600">Événement terminé.</p>;
-    }
-    if (isRegistered) {
-      return (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <p className="text-sm font-semibold text-emerald-800" role="status">
-            <span aria-hidden="true">✅ </span>Vous êtes inscrit(e).
-          </p>
-          {!started && (
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => onCancel(evenement.id_evenement)}
-              aria-label={`Annuler mon inscription à ${evenement.titre}`}
-              className={SECONDARY_BUTTON_CLASS}
-            >
-              Annuler mon inscription
-            </button>
-          )}
-        </div>
-      );
-    }
-    if (started) {
-      return <p className="text-sm font-medium text-slate-600">L&apos;événement a commencé.</p>;
-    }
-    if (evenement.complet) {
-      return <p className="text-sm font-semibold text-rose-800">Complet : plus de place.</p>;
-    }
-    if (!isAuthenticated) {
-      return (
-        <button type="button" onClick={onLoginRequest} className={SECONDARY_BUTTON_CLASS}>
-          Se connecter pour s&apos;inscrire
-        </button>
-      );
-    }
-    return (
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() => onRegister(evenement.id_evenement)}
-        aria-label={`Je m'inscris à ${evenement.titre}`}
-        className={PRIMARY_BUTTON_CLASS}
-      >
-        {pending ? 'Inscription…' : "Je m'inscris"}
-      </button>
-    );
-  };
+  const TypeIcon = meta.icon;
+  const finished = isFinished(evenement);
+  const dt = parseLocalDateTime(evenement.date_debut);
+  const day = String(dt.getDate()).padStart(2, '0');
+  const month = SHORT_MONTHS[dt.getMonth()] ?? '';
+  const placesText =
+    evenement.places_restantes === 1
+      ? '1 place disponible'
+      : `${evenement.places_restantes} places disponibles`;
 
   return (
-    <article
-      data-slot="agenda-event-card"
-      aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+    <Card
+      as="article"
+      aria-label={evenement.titre}
+      surface="100"
+      padding="md"
+      className={isNearby ? 'ring-1 ring-brand/40' : undefined}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <span
-          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold ${meta.badge}`}
+      <div className="flex items-start gap-3.5">
+        <div
+          aria-hidden="true"
+          className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-[14px] bg-surface-300 text-center"
         >
-          <span aria-hidden="true">{meta.icon}</span>
-          {meta.label}
-        </span>
-        <span className="inline-flex rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-800">
-          {FORMAT_LABELS[evenement.format_evenement]}
-        </span>
-        <span className="text-xs text-slate-700">Pour : {PUBLIC_LABELS[evenement.public_cible]}</span>
+          <span className="text-lg font-bold leading-5 tabular-nums text-ink">{day}</span>
+          <span className="text-xs leading-4 text-ink-muted">{month}</span>
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge tone={meta.tone}>
+                  <TypeIcon size={14} strokeWidth={1.75} aria-hidden="true" />
+                  {meta.label}
+                </Badge>
+                {distanceKm !== null && (
+                  <Badge tone={isNearby ? 'brand' : 'neutral'}>
+                    {isNearby
+                      ? `À proximité · ${formatDistanceKm(distanceKm)}`
+                      : formatDistanceKm(distanceKm)}
+                  </Badge>
+                )}
+              </div>
+              {evenement.complet ? (
+                <Badge tone="danger">Complet</Badge>
+              ) : (
+                <span className="text-xs font-semibold tabular-nums text-ink-muted">
+                  {placesText}
+                </span>
+              )}
+            </div>
+
+            <CardTitle className="pt-1">{evenement.titre}</CardTitle>
+          </CardHeader>
+
+          <CardContent className="space-y-2">
+            <div className="space-y-1 text-xs text-ink-muted">
+              <p className="flex items-center gap-1.5">
+                <Calendar size={14} strokeWidth={1.75} aria-hidden="true" />
+                <span>{formatEventSchedule(evenement)}</span>
+              </p>
+              <p className="flex items-center gap-1.5">
+                <MapPin size={14} strokeWidth={1.75} aria-hidden="true" />
+                <span>{evenement.lieu}</span>
+              </p>
+            </div>
+
+            {isRegistered && (
+              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-success">
+                <CheckCircle2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                Vous êtes inscrit(e).
+              </p>
+            )}
+          </CardContent>
+        </div>
       </div>
 
-      <h4 id={headingId} className="text-lg font-bold text-slate-900">
-        {evenement.titre}
-      </h4>
-
-      <dl className="grid grid-cols-1 gap-2 text-sm text-slate-800">
-        <div className="flex gap-2">
-          <dt>
-            <span aria-hidden="true">🗓️</span>
-            <span className="sr-only">Date</span>
-          </dt>
-          <dd className="first-letter:uppercase">{formatEventSchedule(evenement)}</dd>
+      <CardFooter className="justify-between border-t border-border/70 pt-3">
+        <div>
+          {finished ? (
+            <span className="text-xs font-medium text-ink-muted">Événement terminé</span>
+          ) : isRegistered ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={pending}
+              aria-label={`Annuler mon inscription à ${evenement.titre}`}
+              onClick={() => onCancelRegistration(evenement.id_evenement)}
+              className="min-h-[44px]"
+            >
+              Annuler mon inscription
+            </Button>
+          ) : !isSignedIn ? (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={onLoginRequest}
+              className="min-h-[44px]"
+            >
+              Se connecter pour s&apos;inscrire
+            </Button>
+          ) : (
+            <Button
+              variant="cta"
+              size="sm"
+              disabled={evenement.complet}
+              loading={pending}
+              aria-label={`Je m'inscris à ${evenement.titre}`}
+              onClick={() => onRegister(evenement.id_evenement)}
+              className="min-h-[44px]"
+            >
+              Je m&apos;inscris
+            </Button>
+          )}
         </div>
-        <div className="flex gap-2">
-          <dt>
-            <span aria-hidden="true">📍</span>
-            <span className="sr-only">Lieu</span>
-          </dt>
-          <dd>{evenement.lieu}</dd>
-        </div>
-        {evenement.informations_acces && (
-          <div className="flex gap-2">
-            <dt>
-              <span aria-hidden="true">🚇</span>
-              <span className="sr-only">Accès</span>
-            </dt>
-            <dd>{evenement.informations_acces}</dd>
-          </div>
-        )}
-        {evenement.intervenants.length > 0 && (
-          <div className="flex gap-2">
-            <dt>
-              <span aria-hidden="true">🎤</span>
-              <span className="sr-only">Intervenants</span>
-            </dt>
-            <dd>{evenement.intervenants.join(', ')}</dd>
-          </div>
-        )}
-        <div className="flex gap-2">
-          <dt>
-            <span aria-hidden="true">🎟️</span>
-            <span className="sr-only">Places</span>
-          </dt>
-          <dd>
-            {evenement.complet
-              ? 'Complet'
-              : `${evenement.places_restantes} place${evenement.places_restantes > 1 ? 's' : ''} disponible${evenement.places_restantes > 1 ? 's' : ''}`}
-          </dd>
-        </div>
-      </dl>
 
-      {evenement.description && (
-        <p className="text-sm leading-relaxed text-slate-700">{evenement.description}</p>
-      )}
-
-      <div className="flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:justify-between">
-        {renderAction()}
-        {canDelete && onDelete && (
-          <button
-            type="button"
-            onClick={() => onDelete(evenement.id_evenement)}
+        {canManage && (
+          <Button
+            variant="danger"
+            size="sm"
             aria-label={`Supprimer ${evenement.titre}`}
-            className="text-sm font-semibold text-rose-800 underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-rose-500"
+            onClick={() => onDelete(evenement.id_evenement)}
+            className="min-h-[44px]"
           >
+            <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
             Supprimer
-          </button>
+          </Button>
         )}
-      </div>
-    </article>
+      </CardFooter>
+    </Card>
   );
 }

@@ -1,0 +1,190 @@
+/* ==========================================================================
+   Design Tokens — INGECO
+   Aligned with Figma design system + light/dark accessibility tokens
+
+   Architecture en 2 couches :
+   1. Tokens sémantiques et échelles (couleurs clair/sombre, typo, espaces, rayons, ombres)
+   2. Tokens de composants (boutons, cartes, champs, badges, dock de navigation)
+   ========================================================================== */
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* --- Couleurs (Thème clair) --- */
+  --surface-100: #FFFFFF;
+  --surface-200: #F7F7F7;
+  --surface-300: #E8F0F0;
+  --surface-tint: #EDF2F1;
+  --border: rgba(0, 0, 0, 0.12);
+  --ink: #000000;
+  --ink-muted: rgba(0, 0, 0, 0.56);
+
+  --brand: #7B9E9F;
+  --brand-hover: #678B8C;
+  --brand-soft: #E8F0F0;
+  --brand-ink: #FFFFFF;
+
+  --accent: #7B9E9F;
+  --accent-deep: #678B8C;
+  --accent-ink: #FFFFFF;
+
+  --success: #5E9E8C;
+  --success-soft: color-mix(in srgb, #5E9E8C 16%, #FFFFFF);
+  --success-ink: #FFFFFF;
+  --danger: #C86D5B;
+  --danger-soft: color-mix(in srgb, #C86D5B 16%, #FFFFFF);
+  --danger-ink: #FFFFFF;
+
+  --focus-ring: #7B9E9F;
+
+  /* --- Ombres Figma ("Ombre douce") --- */
+  --shadow-soft: 0 4px 24px -2px rgba(0, 0, 0, 0.11), 0 0 12px -1px rgba(0, 0, 0, 0.06);
+  --shadow-pill: 0 2px 14px -1px rgba(0, 0, 0, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --surface-100: #141718;
+    --surface-200: #1C2123;
+    --surface-300: #242C2E;
+    --surface-tint: #1E2728;
+    --border: rgba(255, 255, 255, 0.12);
+    --ink: #F5F7F7;
+    --ink-muted: rgba(245, 247, 247, 0.65);
+
+    --brand: #8CB0B1;
+    --brand-hover: #7B9E9F;
+    --brand-soft: #253638;
+    --brand-ink: #111415;
+
+    --accent: #8CB0B1;
+    --accent-deep: #7B9E9F;
+    --accent-ink: #111415;
+
+    --success: #7BC2AE;
+    --success-soft: color-mix(in srgb, #7BC2AE 18%, #141718);
+    --success-ink: #141718;
+    --danger: #E08977;
+    --danger-soft: color-mix(in srgb, #E08977 18%, #141718);
+    --danger-ink: #141718;
+
+    --focus-ring: #8CB0B1;
+
+    --shadow-soft: 0 6px 24px -2px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --shadow-pill: 0 2px 14px -1px rgba(0, 0, 0, 0.50);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* --- Couleurs (Thème sombre) --- */
+  --surface-100: #141718;
+  --surface-200: #1C2123;
+  --surface-300: #242C2E;
+  --surface-tint: #1E2728;
+  --border: rgba(255, 255, 255, 0.12);
+  --ink: #F5F7F7;
+  --ink-muted: rgba(245, 247, 247, 0.65);
+
+  --brand: #8CB0B1;
+  --brand-hover: #7B9E9F;
+  --brand-soft: #253638;
+  --brand-ink: #111415;
+
+  --accent: #8CB0B1;
+  --accent-deep: #7B9E9F;
+  --accent-ink: #111415;
+
+  --success: #7BC2AE;
+  --success-soft: color-mix(in srgb, #7BC2AE 18%, #141718);
+  --success-ink: #141718;
+  --danger: #E08977;
+  --danger-soft: color-mix(in srgb, #E08977 18%, #141718);
+  --danger-ink: #141718;
+
+  --focus-ring: #8CB0B1;
+
+  --shadow-soft: 0 6px 24px -2px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --shadow-pill: 0 2px 14px -1px rgba(0, 0, 0, 0.50);
+}
+
+:root {
+  /* --- Typographie --- */
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* --- Espacement (grille 4px) --- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* --- Rayons --- */
+  --radius-sm: 14px;
+  --radius-md: 22px;
+  --radius-lg: 28px;
+  --radius-full: 9999px;
+
+  /* --- États, mouvement & élévation --- */
+  --disabled-opacity: 0.48;
+  --transition-duration: 150ms;
+  --transition-easing: ease;
+
+  /* --- Échelle z-index sémantique --- */
+  --z-map: 0;
+  --z-map-overlay: 20;
+  --z-dropdown: 30;
+  --z-sticky: 35;
+  --z-dock: 40;
+  --z-modal: 50;
+
+  /* ========================================================================
+     Couche 2 — Tokens de composants
+     ======================================================================== */
+  --btn-radius: var(--radius-full);
+  --btn-height-sm: 36px;
+  --btn-height-md: 44px;
+  --btn-height-lg: 50px;
+  --btn-font-size: 15px;
+  --btn-font-weight: 600;
+
+  --card-bg: var(--surface-100);
+  --card-border: var(--border);
+  --card-radius: var(--radius-md);
+  --card-padding: var(--space-4);
+
+  --field-bg: var(--surface-100);
+  --field-border: var(--border);
+  --field-radius: var(--radius-full);
+  --field-height: 46px;
+
+  --badge-radius: var(--radius-full);
+
+  --dock-bg: var(--surface-100);
+  --dock-border: var(--border);
+  --dock-height: 64px;
+  --dock-active-bg: var(--surface-100);
+  --dock-item-radius: 18px;
+  --dock-container-radius: 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transition-duration: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

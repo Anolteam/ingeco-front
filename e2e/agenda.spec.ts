@@ -57,7 +57,10 @@ test.describe('Espace 8 — Agenda et actualités', () => {
 
     await page.goto('/');
     await registerAndLogin(page, `partenaire.agenda.${Date.now()}@ingeco.fr`, 'partenaire');
-    await page.getByRole('button', { name: 'Agenda et actualités' }).click();
+    await page
+      .getByRole('navigation', { name: 'Navigation principale' })
+      .getByRole('button', { name: 'Agenda' })
+      .click();
     await expect(page.getByRole('heading', { name: 'Agenda et actualités' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Publier un événement' }).click();
@@ -91,7 +94,10 @@ test.describe('Espace 8 — Agenda et actualités', () => {
 
   test('visitors browse the calendar by week and read the news', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Agenda et actualités' }).click();
+    await page
+      .getByRole('navigation', { name: 'Navigation principale' })
+      .getByRole('button', { name: 'Agenda' })
+      .click();
 
     await page.getByRole('button', { name: 'Vue semaine' }).click();
     await expect(page.getByRole('heading', { name: /^Semaine du/ })).toBeVisible();

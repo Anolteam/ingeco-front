@@ -1,0 +1,288 @@
+import { useState, type FormEvent } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { FIGMA_ASSETS } from '../assets/figma';
+import {
+  AlertBanner,
+  Button,
+  CheckboxField,
+  SegmentedControl,
+  SelectField,
+  TextField,
+  ThemeToggle,
+} from '../components/ui';
+import type { ResolvedTheme, ThemePreference } from '../hooks/useTheme';
+import type { LoginCredentialsDTO, RegisterUserDTO, TypeProfil } from '../types/auth';
+
+type AuthMode = 'login' | 'register';
+
+export interface AuthPageProps {
+  loading: boolean;
+  error: string | null;
+  successMessage: string | null;
+  returnLabel: string;
+  theme: ThemePreference;
+  resolvedTheme: ResolvedTheme;
+  onCycleTheme: () => void;
+  onReturn: () => void;
+  onLogin: (credentials: LoginCredentialsDTO) => Promise<void>;
+  onRegister: (data: RegisterUserDTO) => Promise<void>;
+  onModeChange?: () => void;
+}
+
+export function AuthPage({
+  loading,
+  error,
+  successMessage,
+  returnLabel,
+  theme,
+  resolvedTheme,
+  onCycleTheme,
+  onReturn,
+  onLogin,
+  onRegister,
+  onModeChange,
+}: AuthPageProps) {
+  const [mode, setMode] = useState<AuthMode>('login');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+
+  const [prenom, setPrenom] = useState('');
+  const [nom, setNom] = useState('');
+  const [registerEmail, setRegisterEmail] = useState('');
+  const [registerPassword, setRegisterPassword] = useState('');
+  const [typeProfil, setTypeProfil] = useState<Exclude<TypeProfil, 'admin'>>('usager');
+  const [consentement, setConsentement] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  const switchMode = (nextMode: AuthMode) => {
+    setMode(nextMode);
+    setLocalError(null);
+    onModeChange?.();
+  };
+
+  const handleLoginSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLocalError(null);
+    await onLogin({ email: loginEmail.trim(), mot_de_passe: loginPassword });
+  };
+
+  const handleRegisterSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLocalError(null);
+    if (!consentement) {
+      setLocalError(
+        'Merci de cocher votre accord sur la politique de confidentialité pour créer votre compte.',
+      );
+      return;
+    }
+    await onRegister({
+      prenom: prenom.trim(),
+      nom: nom.trim(),
+      email: registerEmail.trim(),
+      mot_de_passe: registerPassword,
+      type_profil: typeProfil,
+      consentement_rgpd: consentement,
+    });
+    setLoginEmail(registerEmail.trim());
+    setMode('login');
+  };
+
+  const displayedError = localError ?? error;
+
+  return (
+    <div className="relative min-h-dvh bg-surface-100 text-ink lg:flex lg:flex-col lg:justify-center lg:bg-surface-200">
+      {/* Fond paysage 3D desktop Figma */}
+      <img
+        src={FIGMA_ASSETS.authDesktopBg}
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 hidden h-full w-full object-cover opacity-90 dark:opacity-25 lg:block"
+      />
+
+      {/* Barre flottante Retour & Thème */}
+      <header className="fixed inset-x-0 top-0 z-[var(--z-sticky)] px-4 py-3 sm:px-6">
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={onReturn}
+            className="min-h-[44px] shadow-soft"
+          >
+            <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span>{returnLabel}</span>
+          </Button>
+          <div className="rounded-full shadow-soft">
+            <ThemeToggle theme={theme} resolvedTheme={resolvedTheme} onCycle={onCycleTheme} />
+          </div>
+        </div>
+      </header>
+
+      {/* Visuel 3D mobile en tête d'écran (Phone - Auth) */}
+      <div className="relative h-64 w-full overflow-hidden bg-surface-tint sm:h-80 lg:hidden">
+        <img
+          src={FIGMA_ASSETS.authMobileHero}
+          alt="Territoire de Seine-Saint-Denis"
+          className="h-full w-full object-cover"
+        />
+      </div>
+
+      {/* Carte Auth responsive : feuille arrondie mobile / carte 2 colonnes desktop */}
+      <main className="relative z-10 -mt-8 w-full flex-1 lg:mt-0 lg:flex lg:items-center lg:justify-center lg:px-6 lg:py-16">
+        <div className="min-h-[calc(100dvh-14rem)] rounded-t-[var(--radius-lg)] bg-surface-100 p-6 shadow-soft sm:p-8 lg:grid lg:min-h-0 lg:w-full lg:max-w-4xl lg:grid-cols-2 lg:overflow-hidden lg:rounded-[var(--radius-lg)] lg:p-0">
+          {/* Illustration gauche (desktop uniquement) */}
+          <div className="hidden bg-surface-tint lg:block">
+            <img
+              src={FIGMA_ASSETS.authDesktopCard}
+              alt="Communauté INGECO Seine-Saint-Denis"
+              className="h-full w-full object-cover"
+            />
+          </div>
+
+          {/* Formulaire droite */}
+          <div className="mx-auto flex w-full max-w-md flex-col justify-center space-y-5 lg:p-8">
+            <div className="space-y-1.5 text-center">
+              <h1 className="text-3xl font-bold tracking-tight text-ink">Bienvenue !</h1>
+              <p className="text-xs leading-relaxed text-ink-muted sm:text-sm">
+                Accédez à vos services, offres d&apos;emploi, formations et trajets solidaires en
+                Seine-Saint-Denis.
+              </p>
+            </div>
+
+            <SegmentedControl
+              ariaLabel="Choisir entre connexion et création de compte"
+              value={mode}
+              onChange={switchMode}
+              className="justify-center"
+              options={[
+                { value: 'login', label: 'Connexion' },
+                { value: 'register', label: 'Créer un compte' },
+              ]}
+            />
+
+            {displayedError && (
+              <AlertBanner tone="danger" title="Vérification requise">
+                {displayedError}
+              </AlertBanner>
+            )}
+
+            {successMessage && <AlertBanner tone="success">{successMessage}</AlertBanner>}
+
+            {mode === 'login' ? (
+              <form onSubmit={(e) => void handleLoginSubmit(e)} className="space-y-4">
+                <h2 className="sr-only">Connexion</h2>
+                <TextField
+                  id="login-email"
+                  type="email"
+                  label="Email de connexion"
+                  required
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="prenom.nom@exemple.fr"
+                />
+                <TextField
+                  id="login-password"
+                  type="password"
+                  label="Mot de passe de connexion"
+                  required
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                />
+                <Button type="submit" variant="cta" size="lg" fullWidth loading={loading}>
+                  Se connecter
+                </Button>
+              </form>
+            ) : (
+              <form onSubmit={(e) => void handleRegisterSubmit(e)} className="space-y-3.5">
+                <h2 className="sr-only">Créer un compte</h2>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <TextField
+                    id="register-prenom"
+                    label="Prénom"
+                    required
+                    value={prenom}
+                    onChange={(e) => setPrenom(e.target.value)}
+                  />
+                  <TextField
+                    id="register-nom"
+                    label="Nom"
+                    required
+                    value={nom}
+                    onChange={(e) => setNom(e.target.value)}
+                  />
+                </div>
+                <TextField
+                  id="register-email"
+                  type="email"
+                  label="Email d'inscription"
+                  required
+                  value={registerEmail}
+                  onChange={(e) => setRegisterEmail(e.target.value)}
+                />
+                <TextField
+                  id="register-password"
+                  type="password"
+                  label="Mot de passe d'inscription"
+                  required
+                  hint="8 caractères minimum avec majuscule, minuscule, chiffre et caractère spécial."
+                  value={registerPassword}
+                  onChange={(e) => setRegisterPassword(e.target.value)}
+                />
+                <SelectField
+                  id="register-profil"
+                  label="Type de profil"
+                  value={typeProfil}
+                  onChange={(e) =>
+                    setTypeProfil(e.target.value as Exclude<TypeProfil, 'admin'>)
+                  }
+                  options={[
+                    { value: 'usager', label: 'Usager·ère / Habitant·e' },
+                    { value: 'partenaire', label: 'Partenaire / Recruteur' },
+                    { value: 'chauffeur', label: 'Chauffeur solidaire' },
+                  ]}
+                />
+                <CheckboxField
+                  id="register-rgpd"
+                  label="J'accepte la politique de confidentialité pour le suivi de mes démarches."
+                  checked={consentement}
+                  onChange={setConsentement}
+                  required
+                />
+                <Button type="submit" variant="cta" size="lg" fullWidth loading={loading}>
+                  S&apos;inscrire
+                </Button>
+              </form>
+            )}
+
+            <div className="pt-1">
+              <p className="text-center text-xs text-ink-muted">
+                {mode === 'login' ? (
+                  <>
+                    Vous n&apos;avez pas de compte ?{' '}
+                    <button
+                      type="button"
+                      onClick={() => switchMode('register')}
+                      className="font-semibold text-brand underline underline-offset-2 hover:text-brand-hover"
+                    >
+                      Inscrivez-vous
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    Vous avez déjà un compte ?{' '}
+                    <button
+                      type="button"
+                      onClick={() => switchMode('login')}
+                      className="font-semibold text-brand underline underline-offset-2 hover:text-brand-hover"
+                    >
+                      Se connecter
+                    </button>
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

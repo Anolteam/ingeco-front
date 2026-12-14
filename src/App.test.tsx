@@ -1,279 +1,281 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import App from './App';
-import { useAuth } from './hooks/useAuth';
-import { useOffers } from './hooks/useOffers';
-import type { Offer } from './types/offer';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { makeEvenement } from './test/agendaFixtures';
+import {
+  mockAdminUser,
+  mockBon,
+  mockChauffeurProfil,
+  mockDispositifs,
+  mockPoints,
+  mockTrajetEnAttente,
+  mockTrajetTermine,
+} from './test/mobiliteFixtures';
+import type { UserRead } from './types/auth';
+import { App } from './App';
 
-vi.mock('./hooks/useOffers', () => ({ useOffers: vi.fn() }));
-vi.mock('./hooks/useAuth', () => ({ useAuth: vi.fn() }));
-vi.mock('./components/agenda/AgendaPage', () => ({
-  AgendaPage: ({ onLoginRequest }: { onLoginRequest: () => void }) => (
-    <section aria-label="Agenda mock">
-      <button type="button" onClick={onLoginRequest}>
-        Se connecter pour s&apos;inscrire
-      </button>
-    </section>
-  ),
-}));
+let mockUser: UserRead | null = null;
+let mockToken: string | null = null;
+const logoutFn = vi.fn(() => {
+  mockUser = null;
+  mockToken = null;
+});
 
-const sampleOffer: Offer = {
-  id_offre: 1,
-  created_by: 1,
-  intitule_poste: 'Préparateur de commandes',
-  description: 'Poste en logistique à Saint-Denis.',
-  type_contrat: 'CDI',
-  nom_entreprise: 'LogiPlateforme 93',
-  localisation: 'Saint-Denis (93)',
-  salaire: '1 850 € brut',
-  niveau_etude_requis: 'Sans diplôme',
-  contact_recruteur: 'rh@logi93.fr',
-  date_publication: '2026-11-16',
-  statut: 'active',
-  tags: ['Logistique'],
-  updated_at: '2026-11-16T10:00:00Z',
-};
-
-const mockedUseOffers = vi.mocked(useOffers);
-const mockedUseAuth = vi.mocked(useAuth);
-
-const setup = (
-  overrides: Partial<ReturnType<typeof useOffers>> = {},
-  authOverrides: Partial<ReturnType<typeof useAuth>> = {},
-) => {
-  const addOffer = vi.fn().mockResolvedValue(sampleOffer);
-  const editOffer = vi.fn().mockResolvedValue(sampleOffer);
-  const removeOffer = vi.fn().mockResolvedValue(undefined);
-  mockedUseOffers.mockReturnValue({
-    offers: [sampleOffer],
-    loading: false,
-    error: null,
-    refresh: vi.fn(),
-    addOffer,
-    editOffer,
-    removeOffer,
-    ...overrides,
-  });
-
-  const login = vi.fn();
-  const register = vi.fn();
-  const logout = vi.fn();
-  const clearFeedback = vi.fn();
-  mockedUseAuth.mockReturnValue({
-    user: null,
-    token: null,
+vi.mock('./hooks/useAuth', () => ({
+  useAuth: () => ({
+    user: mockUser,
+    token: mockToken,
     loading: false,
     error: null,
     successMessage: null,
-    login,
-    register,
-    logout,
-    clearFeedback,
-    ...authOverrides,
+    login: vi.fn(),
+    register: vi.fn(),
+    logout: logoutFn,
+    clearFeedback: vi.fn(),
+  }),
+}));
+
+vi.mock('./hooks/useDemarches', () => ({
+  useDemarches: () => ({
+    demarches: [],
+    submitDemarche: vi.fn().mockResolvedValue(undefined),
+  }),
+}));
+
+vi.mock('./hooks/useFavoris', () => ({
+  useFavoris: () => ({
+    favoris: [],
+    isFavorite: () => false,
+    toggleFavorite: vi.fn().mockResolvedValue(true),
+  }),
+}));
+
+vi.mock('./hooks/useMobiliteTransport', () => ({
+  useMobiliteTransport: () => ({
+    bons: [mockBon],
+    trajets: [mockTrajetTermine],
+    courses: [mockTrajetEnAttente],
+    adminTrajets: [mockTrajetEnAttente],
+    chauffeurProfil: mockChauffeurProfil,
+    previewedRoute: null,
+    resolvingRouteId: null,
+    pendingAction: false,
+    error: null,
+    successMessage: null,
+    previewRoute: vi.fn(),
+    resolveCourseRoute: vi.fn().mockResolvedValue(mockTrajetEnAttente.itineraire),
+    bookTrajet: vi.fn(),
+    cancelTrajet: vi.fn(),
+    rateTrajet: vi.fn(),
+    toggleDisponibilite: vi.fn(),
+    acceptCourse: vi.fn(),
+    refuseCourse: vi.fn(),
+    startCourse: vi.fn(),
+    finishCourse: vi.fn(),
+    issueBon: vi.fn(),
+    clearFeedback: vi.fn(),
+  }),
+}));
+
+vi.mock('./hooks/useOffers', () => ({
+  useOffers: () => ({
+    offers: [
+      {
+        id_offre: 1,
+        created_by: 10,
+        intitule_poste: 'Agent logistique 93',
+        description: 'Préparation de commandes.',
+        type_contrat: 'CDI',
+        nom_entreprise: 'Logi93',
+        localisation: 'Bobigny (93)',
+        date_publication: '2026-12-01',
+        statut: 'active',
+        tags: ['Logistique'],
+        updated_at: '2026-12-01T10:00:00',
+      },
+    ],
+    loading: false,
+    error: null,
+    refresh: vi.fn(),
+    addOffer: vi.fn(),
+    editOffer: vi.fn(),
+    removeOffer: vi.fn(),
+  }),
+}));
+
+vi.mock('./hooks/useAgenda', () => ({
+  useAgenda: () => ({
+    evenements: [makeEvenement()],
+    inscriptions: [],
+    registeredIds: new Set<number>(),
+    loading: false,
+    error: null,
+    successMessage: null,
+    pendingId: null,
+    refresh: vi.fn(),
+    register: vi.fn(),
+    cancelRegistration: vi.fn(),
+    addEvenement: vi.fn(),
+    removeEvenement: vi.fn(),
+    clearFeedback: vi.fn(),
+  }),
+}));
+
+vi.mock('./hooks/useActualites', () => ({
+  useActualites: () => ({
+    actualites: [],
+    loading: false,
+    error: null,
+    refresh: vi.fn(),
+    addActualite: vi.fn(),
+    removeActualite: vi.fn(),
+  }),
+}));
+
+vi.mock('./hooks/useMobiliteCatalog', () => ({
+  useMobiliteCatalog: () => ({
+    points: mockPoints,
+    dispositifs: mockDispositifs,
+    myDiagnostics: [],
+    latestDiagnostic: null,
+    loading: false,
+    pendingAction: false,
+    error: null,
+    successMessage: null,
+    runDiagnostic: vi.fn(),
+    addPoint: vi.fn(),
+    addDispositif: vi.fn(),
+    clearFeedback: vi.fn(),
+  }),
+}));
+
+vi.mock('./components/mobilite/MobiliteMap', () => ({
+  MobiliteMap: () => <div data-testid="mobilite-map-canvas" />,
+}));
+
+function setViewportMobile(matches: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+}
+
+describe('App navigation and unified map-first home', () => {
+  const originalMatchMedia = window.matchMedia;
+
+  afterEach(() => {
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: originalMatchMedia,
+    });
+    mockUser = null;
+    mockToken = null;
   });
 
-  return { addOffer, editOffer, removeOffer, login, register, logout, clearFeedback };
-};
-
-describe('App', () => {
-  beforeEach(() => {
-    mockedUseOffers.mockReset();
-    mockedUseAuth.mockReset();
-  });
-
-  it('renders the INGECO CONNECT header and employment offers using JobListing', () => {
-    setup();
+  it('renders map-first Home on desktop alongside TopBar and navigates cleanly across all Figma tabs', async () => {
+    setViewportMobile(false);
+    const user = userEvent.setup();
     render(<App />);
 
-    expect(screen.getByRole('heading', { name: 'INGECO CONNECT' })).toBeInTheDocument();
-    expect(screen.queryByText('Ingeco Workspace')).not.toBeInTheDocument();
+    expect(screen.getByTestId('mobilite-map-canvas')).toBeInTheDocument();
+    expect(screen.getByLabelText('Où allez-vous ?')).toBeInTheDocument();
+
+    const nav = screen.getByRole('navigation', { name: 'Navigation principale' });
+    expect(nav).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ingeco Territoires — Retour à l'accueil/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Thème/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Connexion/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Espaces' }));
+    expect(screen.getByRole('heading', { name: 'Espaces' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Emploi & opportunités/i }));
     expect(
       screen.getByRole('heading', { name: "Offres d'emploi et d'insertion" }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Préparateur de commandes')).toBeInTheDocument();
-    expect(screen.queryByText(/Erreur API/)).not.toBeInTheDocument();
-  });
 
-  it('displays the API error when present', () => {
-    setup({ error: 'Service indisponible' });
-    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Retour aux espaces' }));
+    await user.click(screen.getByRole('button', { name: /Service de proximité - Depann'Age/i }));
+    expect(
+      screen.getByRole('heading', { name: "Services de Proximité · Direct Dépann'Age" }),
+    ).toBeInTheDocument();
 
-    expect(screen.getByText(/Erreur API/)).toBeInTheDocument();
-    expect(screen.getByText(/Service indisponible/)).toBeInTheDocument();
-  });
+    await user.click(screen.getByRole('button', { name: 'Tous les espaces' }));
+    await user.click(screen.getByRole('button', { name: /Mobilité inclusive/i }));
+    expect(
+      screen.getByRole('heading', { name: 'Mobilité inclusive & transport solidaire' }),
+    ).toBeInTheDocument();
 
-  it('allows an authenticated partner to create, edit, and delete an offer', async () => {
-    const { addOffer, editOffer, removeOffer } = setup(
-      {},
-      {
-        token: 'jwt-partner',
-        user: {
-          id_utilisateur: 1,
-          nom: 'Diallo',
-          prenom: 'Amina',
-          email: 'amina@example.com',
-          type_profil: 'partenaire',
-          date_creation: '2026-11-16',
-        },
-      },
-    );
-    const user = userEvent.setup();
-    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Agenda' }));
+    expect(screen.getByRole('heading', { name: 'Agenda et actualités' })).toBeInTheDocument();
 
-    // Create offer
-    await user.click(screen.getByRole('button', { name: 'Publier une offre' }));
-    await user.type(screen.getByLabelText('Intitulé du poste'), 'Animateur numérique');
-    await user.type(screen.getByLabelText('Entreprise / Structure'), 'Espace 93');
-    await user.type(screen.getByLabelText('Localisation'), 'Bobigny (93)');
-    await user.type(screen.getByLabelText('Description'), 'Atelier insertion.');
-    await user.click(screen.getByRole('button', { name: "Publier l'offre" }));
+    await user.click(screen.getByRole('button', { name: 'Mon espace' }));
+    expect(screen.getByRole('heading', { name: 'Bienvenue !' })).toBeInTheDocument();
 
-    await waitFor(() =>
-      expect(addOffer).toHaveBeenCalledWith(
-        expect.objectContaining({
-          intitule_poste: 'Animateur numérique',
-          nom_entreprise: 'Espace 93',
-          localisation: 'Bobigny (93)',
-        }),
-        'jwt-partner',
-      ),
-    );
+    await user.click(screen.getByRole('button', { name: "Retour à l'agenda" }));
+    expect(screen.getByRole('heading', { name: 'Agenda et actualités' })).toBeInTheDocument();
 
-    // Edit offer
-    await user.click(screen.getByRole('button', { name: 'Modifier Préparateur de commandes' }));
-    const titleInput = screen.getByLabelText('Intitulé du poste');
-    await user.clear(titleInput);
-    await user.type(titleInput, 'Préparateur confirmé');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer les modifications' }));
+    await user.click(screen.getByRole('button', { name: /Ingeco Territoires — Retour à l'accueil/i }));
+    expect(screen.getByTestId('mobilite-map-canvas')).toBeInTheDocument();
 
-    await waitFor(() =>
-      expect(editOffer).toHaveBeenCalledWith(
-        1,
-        expect.objectContaining({ intitule_poste: 'Préparateur confirmé' }),
-        'jwt-partner',
-      ),
-    );
-
-    // Delete offer
-    await user.click(screen.getByRole('button', { name: 'Supprimer Préparateur de commandes' }));
-    expect(removeOffer).toHaveBeenCalledWith(1, 'jwt-partner');
-  });
-
-  it('opens the AuthSwitch view and returns to offers after login', async () => {
-    const { login, clearFeedback } = setup();
-    login.mockResolvedValue({
-      id_utilisateur: 1,
-      nom: 'Benali',
-      prenom: 'Karim',
-      email: 'karim@example.com',
-      type_profil: 'usager',
-      date_creation: '2026-11-16',
-    });
-    const user = userEvent.setup();
-    render(<App />);
-
-    await user.click(screen.getByRole('button', { name: 'Connexion / Inscription' }));
-    expect(clearFeedback).toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: /Thème/i }));
+    await user.click(screen.getByRole('button', { name: /Connexion/i }));
     expect(screen.getByRole('heading', { name: 'Connexion' })).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('Email de connexion'), 'karim@example.com');
-    await user.type(screen.getByLabelText('Mot de passe de connexion'), 'StrongPass123!');
-    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
-
-    await waitFor(() =>
-      expect(login).toHaveBeenCalledWith({
-        email: 'karim@example.com',
-        mot_de_passe: 'StrongPass123!',
-      }),
-    );
-    expect(screen.getByRole('heading', { name: 'INGECO CONNECT' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: "Retour à l'accueil" }));
+    expect(screen.getByTestId('mobilite-map-canvas')).toBeInTheDocument();
   });
 
-  it('navigates back from auth view, registers, and supports logout when authenticated', async () => {
-    const { logout } = setup(
-      {},
-      {
-        user: {
-          id_utilisateur: 1,
-          nom: 'Benali',
-          prenom: 'Karim',
-          email: 'karim@example.com',
-          type_profil: 'usager',
-          date_creation: '2026-11-16',
-        },
-      },
-    );
-    const user = userEvent.setup();
-    const { rerender } = render(<App />);
-
-    expect(screen.getByText('Karim Benali (usager)')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Déconnexion' }))
-    expect(logout).toHaveBeenCalled();
-
-    const { register, clearFeedback } = setup({}, { user: null });
-    rerender(<App />);
-
-    await user.click(screen.getByRole('button', { name: 'Connexion / Inscription' }));
-    await user.click(screen.getByRole('button', { name: 'Créer un compte' }));
-    expect(clearFeedback).toHaveBeenCalled();
-
-    register.mockResolvedValue({
-      id_utilisateur: 2,
-      nom: 'Diallo',
-      prenom: 'Amina',
-      email: 'amina@example.com',
-      type_profil: 'partenaire',
-      date_creation: '2026-11-16',
-    });
-    await user.type(screen.getByLabelText('Prénom'), 'Amina');
-    await user.type(screen.getByLabelText('Nom'), 'Diallo');
-    await user.type(screen.getByLabelText("Email d'inscription"), 'amina@example.com');
-    await user.type(screen.getByLabelText("Mot de passe d'inscription"), 'StrongPass123!');
-    await user.selectOptions(screen.getByLabelText('Type de profil'), 'partenaire');
-    await user.click(screen.getByLabelText(/politique de confidentialité/i));
-    await user.click(screen.getByRole('button', { name: "S'inscrire" }));
-    await waitFor(() =>
-      expect(register).toHaveBeenCalledWith(
-        expect.objectContaining({ type_profil: 'partenaire', consentement_rgpd: true }),
-      ),
-    );
-
-    await user.click(screen.getByRole('button', { name: "Retour aux offres d'emploi" }));
-    expect(screen.getByRole('heading', { name: 'INGECO CONNECT' })).toBeInTheDocument();
-  });
-
-  it('navigates to the Agenda space and comes back to it after login', async () => {
-    const { login } = setup();
-    login.mockResolvedValue(undefined);
+  it('hides TopBar on mobile map Home and restores it on non-map tabs', async () => {
+    setViewportMobile(true);
     const user = userEvent.setup();
     render(<App />);
 
-    const nav = screen.getByRole('navigation', { name: 'Espaces INGECO CONNECT' });
-    expect(screen.getByRole('button', { name: 'Emploi' })).toHaveAttribute('aria-current', 'page');
-    expect(nav).toBeInTheDocument();
+    expect(screen.getByTestId('mobilite-map-canvas')).toBeInTheDocument();
+    expect(screen.getByLabelText('Où allez-vous ?')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ingeco Territoires/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Connexion/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Thème/i })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Agenda et actualités' }));
-    expect(screen.getByRole('button', { name: 'Agenda et actualités' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(screen.getByText(/Agenda & Actualités/)).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Agenda mock' })).toBeInTheDocument();
-    expect(screen.queryByText('Préparateur de commandes')).not.toBeInTheDocument();
+    const dock = screen.getByRole('navigation', { name: 'Navigation principale' });
+    expect(dock).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: "Se connecter pour s'inscrire" }));
-    expect(screen.getByRole('button', { name: "Retour à l'agenda" })).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Email de connexion'), 'karim@example.com');
-    await user.type(screen.getByLabelText('Mot de passe de connexion'), 'StrongPass123!');
-    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
-    await waitFor(() =>
-      expect(screen.getByRole('region', { name: 'Agenda mock' })).toBeInTheDocument(),
-    );
+    await user.click(screen.getByRole('button', { name: 'Espaces' }));
+    expect(screen.getByRole('heading', { name: 'Espaces' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Thème/i })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Connexion / Inscription' }));
-    await user.click(screen.getByRole('button', { name: "Retour à l'agenda" }));
-    await user.click(screen.getByRole('button', { name: 'Emploi' }));
-    expect(screen.getByText('Préparateur de commandes')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Accueil' }));
+    expect(screen.getByTestId('mobilite-map-canvas')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Thème/i })).not.toBeInTheDocument();
+  });
+
+  it('supports authenticated admin/chauffeur profile, workspace, and logout', async () => {
+    setViewportMobile(false);
+    const user = userEvent.setup();
+    mockUser = mockAdminUser;
+    mockToken = 'jwt-admin';
+
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /Usager Usager \(admin\)/i }));
+    await user.click(screen.getByRole('menuitem', { name: 'Afficher le profil' }));
+    expect(screen.getByRole('heading', { name: 'Usager Usager' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Accéder à mon espace' }));
+    expect(screen.getByRole('heading', { name: 'Mon Espace Chauffeur' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Déconnexion' }));
+    expect(logoutFn).toHaveBeenCalledTimes(1);
   });
 });

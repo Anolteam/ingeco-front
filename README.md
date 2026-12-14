@@ -1,78 +1,34 @@
-# Frontend - React + Vite Clean Architecture
+# Frontend INGECO CONNECT — Territoires
 
-Architecture modulaire et scalable pour application React + TypeScript :
+Interface web **mobile-first** minimaliste d'INGECO CONNECT construite avec React 19, TypeScript strict, Tailwind CSS et Vite, conforme à la charte graphique [`docs/charte_graphique.md`](docs/charte_graphique.md).
 
-```
-front/
-├── src/
-│   ├── components/     # Composants d'interface réutilisables ou orientés feature
-│   │   └── projects/
-│   │       ├── ProjectForm.tsx
-│   │       └── ProjectList.tsx
-│   ├── hooks/          # Custom hooks gérant la logique métier et le state local
-│   │   └── useProjects.ts
-│   ├── services/       # Couche d'infrastructure API REST (Fetch / ApiClient)
-│   │   ├── apiClient.ts
-│   │   └── projectService.ts
-│   ├── types/          # Définitions TypeScript partagées (Modèles et DTOs)
-│   │   └── project.ts
-│   ├── App.tsx         # Layout principal
-│   ├── main.tsx        # Point de montage React
-│   └── index.css       # Styles globaux Tailwind CSS
-├── index.html
-├── package.json
-├── tailwind.config.js
-├── tsconfig.json
-└── vite.config.ts      # Configuration Vite (proxy /api vers FastAPI) et Vitest
-```
+## Architecture & expérience centrée sur la carte
 
-## Démarrage rapide
+- **Shell d'application (`src/components/layout/`)** :
+  - `TopBar` : barre fixe (ou îlots flottants translucides-sans-ombre sur la carte en plein écran `floating`) intégrant le logo officiel ([`src/assets/logo.jpg`](src/assets/logo.jpg) issu de `docs/logo.jpg`), le lien d'évitement clavier (`Aller au contenu principal`), `ThemeToggle` (système / clair / sombre) et le menu utilisateur.
+  - `BottomDock` (`<nav aria-label="Navigation principale">`) : dock fixe en bas d'écran (`env(safe-area-inset-bottom)`) avec cibles tactiles `>= 44x44px` et `border-radius: 12px` (`--dock-item-radius`) sur les boutons actifs (**Accueil**, **Emploi**, **Services**, **Agenda**, **Mobilité**).
+  - `AppShell` : bascule automatiquement en mode plein écran `h-dvh w-screen overflow-hidden` sans marges sur les vues cartographiques (`mobilite` et `espace-chauffeur`).
+- **Expérience Passager & Chauffeur type Uber (`MobilitePage`, `ChauffeurWorkspacePage`)** :
+  - Carte Leaflet plein écran (`100vw × 100dvh`, contexte isolé `isolate z-[var(--z-map)]`).
+  - Barre de recherche d'adresse flottante en superposition (`Où allez-vous ?`) et bottom-sheet pliable au-dessus du dock (`--z-map-overlay: 20`).
+  - Espace Chauffeur doté d'une pilule directe **En ligne** / **Hors ligne** et du suivi des courses proposées/en cours sur la carte plein écran.
+- **Responsive Desktop vs Mobile** :
+  - `DesktopHeroBanner` (`hidden lg:grid`, breakpoint `>= 1024px`) présente l'initiative et le logo officiel sur ordinateur tout en préservant l'interface plein écran sur mobile.
 
-1. **Installer les dépendances** :
-   ```bash
-   npm install
-   ```
-2. **Lancer le serveur de développement Vite** :
-   ```bash
-   npm run dev
-   ```
-   L'application sera accessible sur [http://localhost:5173](http://localhost:5173). Les requêtes `/api/*` sont automatiquement redirigées vers le backend FastAPI (`http://127.0.0.1:8000`).
-3. **Qualité** (exécutée par la CI `.github/workflows/ci.yml` : tests/couverture d'abord, puis lint) :
-   ```bash
-   npm run test:coverage   # seuil minimum 80 %
-   npm run lint
-   npm run typecheck
-   npm run build
-   ```
+## Personnalisation visuelle des composants
 
+Le design reste **strictement plat (`box-shadow: none`)** et s'appuie sur deux couches de custom properties dans [`src/styles/tokens.css`](src/styles/tokens.css) (mappées dans [`tailwind.config.js`](tailwind.config.js)) :
 
-## Tests d'intégration (front + back)
+- **Couche 1 (sémantique)** : `--surface-100`, `--surface-200`, `--surface-300`, `--border`, `--ink`, `--ink-muted`, `--brand`, `--brand-soft`, `--accent`, `--success`, `--danger`, `--z-map`, `--z-map-overlay`, `--z-dropdown`, `--z-sticky`, `--z-dock`, `--z-modal`, rayons (`8px` / `12px` / `999px`) et transitions (`150ms ease`).
+- **Couche 2 (composants)** : `--btn-*`, `--card-*`, `--field-*`, `--badge-radius`, `--dock-bg`, `--dock-border`, `--dock-active-bg`, `--dock-item-radius` (`12px`), `--dock-container-radius` (`16px`).
 
-Les tests E2E Playwright sont dans `e2e/`. Ils démarrent le back FastAPI et le front Vite (via `playwright.config.ts`) puis pilotent un vrai navigateur (liste, création, suppression d'un projet, erreur API).
-
-En local (back venv activé, `npm install` déjà fait) :
+## Commandes
 
 ```bash
-npx playwright install chromium
-BACK_DIR=../back npm run test:e2e   # PowerShell : $env:BACK_DIR="../back"; npm run test:e2e
+npm run dev            # Serveur de développement Vite (proxy /api vers FastAPI)
+npm run typecheck      # Vérification TypeScript strict
+npm run lint           # Vérification ESLint
+npm run test:coverage  # Tests unitaires Vitest + couverture (seuil 80%)
+npm run build          # Build de production (tsc -b && vite build)
+npm run test:e2e       # Tests E2E Playwright
 ```
-
-Variables : `BACK_DIR` (dossier du back, défaut `../back`), `BACK_PYTHON` (exécutable Python, défaut `python`).
-
-En CI, le job `integration` clone `Anolteam/ingeco-back` (même branche si elle existe, sinon `dev`).
-
-**Secret à ajouter dans ce repo** (*Settings → Secrets and variables → Actions*) :
-
-| Secret | Contenu |
-|---|---|
-| `BACK_REPO_TOKEN` | PAT fine-grained avec accès **Contents : Read** sur `Anolteam/ingeco-back` |
-
-## Espace 8 — Agenda et Actualités
-
-Accessible depuis l'onglet « Agenda et actualités » de la barre de navigation (`src/components/agenda/`).
-
-- Calendrier en vue mois ou semaine, filtrable par thème (emploi, formation, culture, jeunesse, entreprendre, numérique) et par mot-clé.
-- Fiche événement : date, lieu, accès, intervenants, places restantes, inscription ou annulation en un clic (connexion requise).
-- Actualités : articles, alertes recrutement et nouveautés partenaires, filtrables par catégorie.
-- Profils partenaire et admin : publication et suppression d'événements et d'actualités.
-- Hooks `useAgenda` / `useActualites`, services `evenementService` / `actualiteService`, scénario E2E `e2e/agenda.spec.ts`.
