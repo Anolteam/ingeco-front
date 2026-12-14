@@ -23,7 +23,12 @@ test.describe('front <-> back integration (employment offers)', () => {
 
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { name: 'INGECO CONNECT' })).toBeVisible();
+    await expect(page.getByTestId('mobilite-map-canvas')).toBeVisible();
+    await page
+      .getByRole('navigation', { name: 'Navigation principale' })
+      .getByRole('button', { name: 'Espaces' })
+      .click();
+    await page.getByRole('button', { name: /Emploi & opportunités/i }).click();
     await expect(
       page.getByRole('heading', { name: "Offres d'emploi et d'insertion" }),
     ).toBeVisible();
@@ -72,6 +77,11 @@ test.describe('front <-> back integration (employment offers)', () => {
     await page.getByRole('button', { name: 'Se connecter' }).click();
 
     await expect(page.getByText('Amina Diallo (partenaire)')).toBeVisible();
+    await page
+      .getByRole('navigation', { name: 'Navigation principale' })
+      .getByRole('button', { name: 'Espaces' })
+      .click();
+    await page.getByRole('button', { name: /Emploi & opportunités/i }).click();
     await page.getByRole('button', { name: 'Publier une offre' }).click();
 
     await page.getByLabel('Intitulé du poste').fill(initialTitle);
@@ -108,6 +118,11 @@ test.describe('front <-> back integration (employment offers)', () => {
     );
 
     await page.goto('/');
+    await page
+      .getByRole('navigation', { name: 'Navigation principale' })
+      .getByRole('button', { name: 'Espaces' })
+      .click();
+    await page.getByRole('button', { name: /Emploi & opportunités/i }).click();
 
     await expect(page.getByText('Erreur API')).toBeVisible();
     await expect(page.getByText('Service indisponible')).toBeVisible();

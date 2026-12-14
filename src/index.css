@@ -1,8 +1,228 @@
+@import './styles/tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-body {
-  margin: 0;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--surface-100);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--surface-100);
+    color: var(--ink);
+    font-size: 16px;
+    line-height: 24px;
+    transition:
+      background-color var(--transition-duration) var(--transition-easing),
+      color var(--transition-duration) var(--transition-easing);
+  }
+
+  *,
+  *::before,
+  *::after {
+    border-color: var(--border);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+    line-height: 24px;
+  }
+}
+
+@layer utilities {
+  .typo-display {
+    font-size: 28px;
+    line-height: 36px;
+    letter-spacing: -0.02em;
+    font-weight: 700;
+    text-wrap: balance;
+  }
+
+  @media (min-width: 640px) {
+    .typo-display {
+      font-size: 36px;
+      line-height: 44px;
+    }
+  }
+
+  .typo-h2 {
+    font-size: 24px;
+    line-height: 32px;
+    letter-spacing: -0.01em;
+    font-weight: 600;
+    text-wrap: balance;
+  }
+
+  .typo-h3 {
+    font-size: 18px;
+    line-height: 26px;
+    font-weight: 600;
+    text-wrap: balance;
+  }
+
+  .typo-body {
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 400;
+  }
+
+  .typo-body-small {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+  }
+
+  .typo-label {
+    font-size: 12px;
+    line-height: 16px;
+    letter-spacing: 0.04em;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+
+  .typo-button {
+    font-size: var(--btn-font-size);
+    line-height: 20px;
+    font-weight: var(--btn-font-weight);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* --- Animation d'ouverture uniquement pour le panneau inférieur ("Solutions autour de vous") --- */
+.ingeco-sheet-card {
+  transition: none;
+}
+
+.ingeco-sheet-card[data-open='true'] {
+  transform: translateY(-4px);
+  box-shadow:
+    0 -10px 32px rgba(23, 35, 36, 0.16),
+    0 10px 26px rgba(23, 35, 36, 0.1);
+  transition:
+    transform 380ms cubic-bezier(0.32, 0.72, 0, 1),
+    box-shadow 380ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.ingeco-sheet-handle {
+  transition: none;
+}
+
+.ingeco-sheet-card[data-open='true'] .ingeco-sheet-handle {
+  width: 3.5rem;
+  background-color: var(--brand);
+  transition:
+    width 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    background-color 320ms ease;
+}
+
+.ingeco-sheet-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
+}
+
+.ingeco-sheet-body[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+  transition:
+    grid-template-rows 420ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 300ms ease;
+}
+
+.ingeco-sheet-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ingeco-sheet-content {
+  transform: translateY(16px);
+  transition: none;
+}
+
+.ingeco-sheet-body[data-open='true'] .ingeco-sheet-content {
+  transform: translateY(0);
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes ingeco-gps-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 12px rgba(59, 130, 246, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+  }
+}
+
+.ingeco-user-location-dot {
+  animation: ingeco-gps-pulse 2s infinite;
+}
+
+/* --- Surcharges Leaflet : design doux aligné avec Figma --- */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background-color: var(--surface-300);
+  color: var(--ink);
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip,
+.leaflet-bar {
+  box-shadow: var(--shadow-soft) !important;
+  border: 1px solid var(--border);
+  background-color: var(--surface-100);
+  color: var(--ink);
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: var(--radius-sm);
+}
+
+.leaflet-bar {
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.leaflet-bar a {
+  background-color: var(--surface-100);
+  color: var(--ink);
+  border-bottom-color: var(--border);
+}
+
+.leaflet-bar a:hover {
+  background-color: var(--surface-200);
+}
+
+.ingeco-map-fullscreen .leaflet-bottom {
+  bottom: 92px;
+}
+
+@media (min-width: 1024px) {
+  .ingeco-map-fullscreen .leaflet-bottom {
+    bottom: 24px;
+  }
 }
