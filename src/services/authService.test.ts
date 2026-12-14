@@ -73,4 +73,39 @@ describe('authService', () => {
       headers: { Authorization: 'Bearer jwt-sample-token' },
     });
   });
+
+  it('fetches OAuth providers, builds authorization URL, and exchanges code', async () => {
+    const providers = [
+      {
+        id: 'google',
+        label: 'Google',
+        configured: true,
+        required_env_vars: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+      },
+    ];
+    mockedClient.mockResolvedValueOnce({ success: true, data: providers });
+    await expect(authService.getOAuthProviders()).resolves.toEqual(providers);
+    expect(mockedClient).toHaveBeenCalledWith('/auth/oauth/providers');
+
+    mockedClient.mockResolvedValueOnce({
+      success: true,
+      data: { provider: 'linkedin', authorization_url: 'https://www.linkedin.com/oauth/v2/authorization?x=1' },
+    });
+    const authRes = await authService.getOAuthAuthorizeUrl('linkedin', {
+      mode: 'register',
+      typeProfil: 'partenaire',
+      frontendOrigin: 'http://localhost:5173',
+    });
+    expect(authRes.provider).toBe('linkedin');
+    expect(mockedClient).toHaveBeenCalledWith(
+      '/auth/oauth/linkedin/authorize?mode=register&type_profil=partenaire&frontend_origin=http%3A%2F%2Flocalhost%3A5173',
+    );
+
+    mockedClient.mockResolvedValueOnce({ success: true, data: sampleToken });
+    await expect(authService.exchangeOAuthCode('code-123')).resolves.toEqual(sampleToken);
+    expect(mockedClient).toHaveBeenCalledWith('/auth/oauth/exchange', {
+      method: 'POST',
+      body: JSON.stringify({ code: 'code-123' }),
+    });
+  });
 });

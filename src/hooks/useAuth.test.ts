@@ -9,6 +9,7 @@ vi.mock('../services/authService', () => ({
     register: vi.fn(),
     login: vi.fn(),
     getMe: vi.fn(),
+    exchangeOAuthCode: vi.fn(),
   },
 }));
 
@@ -179,5 +180,31 @@ describe('useAuth', () => {
     expect(result.current.user).toBeNull();
     expect(result.current.token).toBeNull();
     expect(window.sessionStorage.getItem('ingeco_access_token')).toBeNull();
+  });
+
+  it('completes OAuth callback by exchanging oauth_code and cleaning URL', async () => {
+    window.history.replaceState({}, '', '/?oauth_code=one-time-jwt&oauth_provider=google');
+    service.exchangeOAuthCode.mockResolvedValue({
+      access_token: 'oauth-session-jwt',
+      token_type: 'bearer',
+      expires_in: 1800,
+      user: sampleUser,
+    });
+
+    const { result } = renderHook(() => useAuth());
+
+    await waitFor(() => expect(result.current.user).toEqual(sampleUser));
+    expect(service.exchangeOAuthCode).toHaveBeenCalledWith('one-time-jwt');
+    expect(result.current.token).toBe('oauth-session-jwt');
+    expect(window.location.search).toBe('');
+  });
+
+  it('surfaces OAuth callback error from URL and cleans query parameters', async () => {
+    window.history.replaceState({}, '', '/?oauth_error=access_denied&oauth_provider=linkedin');
+
+    const { result } = renderHook(() => useAuth());
+
+    await waitFor(() => expect(result.current.error).toBe('linkedin : access_denied'));
+    expect(window.location.search).toBe('');
   });
 });

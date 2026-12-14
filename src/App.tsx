@@ -22,7 +22,13 @@ import { ProfilePage } from './pages/ProfilePage';
 import { ServicesPage } from './pages/ServicesPage';
 
 export function App() {
-  const [activeView, setActiveView] = useState<AppView>('accueil');
+  const [activeView, setActiveView] = useState<AppView>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('oauth_error')) return 'auth';
+    }
+    return 'accueil';
+  });
   const [lastTab, setLastTab] = useState<PrimaryTabId>('accueil');
   const [pendingProfileAfterAuth, setPendingProfileAfterAuth] = useState(false);
   const [activeService, setActiveService] = useState<ServiceSubId | null>(null);

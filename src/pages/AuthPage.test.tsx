@@ -1,9 +1,51 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { authService } from '../services/authService';
 import { AuthPage } from './AuthPage';
 
+vi.mock('../services/authService', () => ({
+  authService: {
+    getOAuthProviders: vi.fn(),
+    getOAuthAuthorizeUrl: vi.fn(),
+  },
+}));
+
+const mockedAuthService = vi.mocked(authService);
+
 describe('AuthPage', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockedAuthService.getOAuthProviders.mockResolvedValue([
+      {
+        id: 'google',
+        label: 'Google',
+        configured: false,
+        required_env_vars: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+      },
+      {
+        id: 'indeed',
+        label: 'Indeed',
+        configured: false,
+        required_env_vars: ['INDEED_CLIENT_ID', 'INDEED_CLIENT_SECRET'],
+        availability_note: 'Requiert une application partenaire approuvée par Indeed Developer.',
+      },
+      {
+        id: 'france_identite',
+        label: 'France Identité',
+        configured: false,
+        required_env_vars: ['FRANCE_IDENTITE_CLIENT_ID', 'FRANCE_IDENTITE_CLIENT_SECRET'],
+        availability_note: 'Requiert une habilitation FranceConnect / FranceConnect+ (DINUM).',
+      },
+      {
+        id: 'linkedin',
+        label: 'LinkedIn',
+        configured: true,
+        required_env_vars: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'],
+      },
+    ]);
+  });
+
   const baseProps = {
     loading: false,
     error: null,
@@ -58,10 +100,48 @@ describe('AuthPage', () => {
     });
     expect(screen.getByRole('heading', { name: 'Connexion' })).toBeInTheDocument();
 
+    expect(screen.getByRole('button', { name: 'Continuer avec Google' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuer avec Indeed' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuer avec France Identité' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuer avec LinkedIn' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Continuer avec Google' }));
+    expect(screen.getByText(/GOOGLE_CLIENT_ID/i)).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: 'Inscrivez-vous' }));
     expect(screen.getByRole('heading', { name: 'Créer un compte' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Se connecter' }));
     expect(screen.getByRole('heading', { name: 'Connexion' })).toBeInTheDocument();
+  });
+
+  it('redirects via configured OAuth provider with selected mode and role', async () => {
+    const user = userEvent.setup();
+    const onOAuthRedirect = vi.fn();
+    mockedAuthService.getOAuthAuthorizeUrl.mockResolvedValue({
+      provider: 'linkedin',
+      authorization_url: 'https://www.linkedin.com/oauth/v2/authorization?state=abc',
+    });
+
+    render(
+      <AuthPage
+        {...baseProps}
+        onOAuthRedirect={onOAuthRedirect}
+      />,
+    );
+
+    await waitFor(() => expect(mockedAuthService.getOAuthProviders).toHaveBeenCalledTimes(1));
+    await user.click(screen.getByRole('button', { name: 'Continuer avec LinkedIn' }));
+
+    await waitFor(() =>
+      expect(onOAuthRedirect).toHaveBeenCalledWith(
+        'https://www.linkedin.com/oauth/v2/authorization?state=abc',
+      ),
+    );
+    expect(mockedAuthService.getOAuthAuthorizeUrl).toHaveBeenCalledWith('linkedin', {
+      mode: 'login',
+      typeProfil: 'usager',
+      frontendOrigin: window.location.origin,
+    });
   });
 });

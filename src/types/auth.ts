@@ -47,3 +47,18 @@ export interface TokenResponse {
   expires_in: number;
   user: UserRead;
 }
+
+export type OAuthProviderId = 'google' | 'indeed' | 'france_identite' | 'linkedin';
+
+export interface OAuthProviderInfo {
+  id: OAuthProviderId;
+  label: string;
+  configured: boolean;
+  required_env_vars: string[];
+  availability_note?: string | null;
+}
+
+export interface OAuthAuthorizeResponse {
+  provider: OAuthProviderId;
+  authorization_url: string;
+}

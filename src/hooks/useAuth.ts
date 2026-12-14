@@ -32,6 +32,64 @@ export function useAuth() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const oauthCode = params.get('oauth_code');
+    const oauthError = params.get('oauth_error');
+    const oauthProvider = params.get('oauth_provider');
+
+    if (!oauthCode && !oauthError) return;
+
+    params.delete('oauth_code');
+    params.delete('oauth_error');
+    params.delete('oauth_provider');
+    const cleanedSearch = params.toString();
+    const nextUrl = `${window.location.pathname}${cleanedSearch ? `?${cleanedSearch}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, document.title, nextUrl);
+
+    if (oauthError) {
+      const providerPrefix = oauthProvider ? `${oauthProvider} : ` : '';
+      setError(`${providerPrefix}${oauthError}`);
+      return;
+    }
+
+    if (!oauthCode) return;
+
+    let cancelled = false;
+    const completeOAuth = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        const result = await authService.exchangeOAuthCode(oauthCode);
+        if (!cancelled) {
+          writeStoredToken(result.access_token);
+          setToken(result.access_token);
+          setUser(result.user);
+          setSuccessMessage(`Bienvenue ${result.user.prenom} ${result.user.nom}`);
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Impossible de finaliser la connexion externe.',
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void completeOAuth();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!token || user !== null) {
       return;
     }
