@@ -43,6 +43,22 @@ describe('TopBar', () => {
     expect(baseProps.onOpenAuth).toHaveBeenCalledTimes(1);
   });
 
+  it('opens moderator entry from user menu', async () => {
+    const user = userEvent.setup();
+    const onOpenModeration = vi.fn();
+
+    render(
+      <TopBar
+        {...baseProps}
+        user={{ ...mockChauffeurUser, type_profil: 'moderateur' }}
+        onOpenModeration={onOpenModeration}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: /Moussa Diallo \(moderateur\)/i }));
+    await user.click(screen.getByRole('menuitem', { name: 'Espace modération' }));
+    expect(onOpenModeration).toHaveBeenCalledTimes(1);
+  });
+
   it('supports keyboard navigation across desktop navigation tabs', async () => {
     const user = userEvent.setup();
     render(<TopBar {...baseProps} />);

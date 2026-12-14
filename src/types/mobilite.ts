@@ -51,6 +51,8 @@ export interface AdresseSuggestion {
   source: 'ban' | 'catalogue_93';
 }
 
+export type StatutValidationPoint = 'en_attente' | 'valide' | 'refuse';
+
 export interface PointMobilite {
   id_point: number;
   nom: string;
@@ -65,12 +67,14 @@ export interface PointMobilite {
   horaires?: string | null;
   lien_externe?: string | null;
   created_by?: number | null;
+  statut_validation?: StatutValidationPoint;
+  motif_moderation?: string | null;
 }
 
 export interface CreatePointMobiliteDTO {
   nom: string;
   categorie: CategoriePointMobilite;
-  description: string;
+  description?: string;
   adresse: string;
   commune: string;
   code_postal: string;
@@ -79,6 +83,25 @@ export interface CreatePointMobiliteDTO {
   accessible_pmr?: boolean;
   horaires?: string | null;
   lien_externe?: string | null;
+}
+
+export interface ProposePointMobiliteDTO {
+  nom: string;
+  categorie: CategoriePointMobilite;
+  description?: string;
+  adresse: string;
+  commune: string;
+  code_postal: string;
+  latitude?: number;
+  longitude?: number;
+  accessible_pmr?: boolean;
+  horaires?: string | null;
+  lien_externe?: string | null;
+}
+
+export interface PointModerationDecisionDTO {
+  statut_validation: 'valide' | 'refuse';
+  motif_moderation?: string;
 }
 
 export interface PointMobiliteFilters {

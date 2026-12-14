@@ -7,6 +7,7 @@ import type {
   DiagnosticMobiliteCreateDTO,
   DispositifMobilite,
   PointMobilite,
+  ProposePointMobiliteDTO,
 } from '../types/mobilite';
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -131,6 +132,49 @@ export function useMobiliteCatalog(token: string | null, enabled = true) {
     [token],
   );
 
+  const [myProposedPoints, setMyProposedPoints] = useState<PointMobilite[]>([]);
+
+  useEffect(() => {
+    if (!enabled || !token) {
+      setMyProposedPoints([]);
+      return;
+    }
+    let cancelled = false;
+    mobiliteService
+      .getMyProposedPoints(token)
+      .then((items) => {
+        if (!cancelled) setMyProposedPoints(items);
+      })
+      .catch(() => {
+        if (!cancelled) setMyProposedPoints([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, token]);
+
+  const proposePoint = useCallback(
+    async (dto: ProposePointMobiliteDTO): Promise<PointMobilite | undefined> => {
+      if (!token) return undefined;
+      try {
+        setPendingAction(true);
+        setError(null);
+        const created = await mobiliteService.proposePoint(dto, token);
+        setMyProposedPoints((prev) => [created, ...prev]);
+        setSuccessMessage(
+          "Merci ! Votre proposition de point d'intérêt a été transmise à l'équipe de modération.",
+        );
+        return created;
+      } catch (err: unknown) {
+        setError(errorMessage(err, "Impossible d'envoyer la proposition"));
+        throw err;
+      } finally {
+        setPendingAction(false);
+      }
+    },
+    [token],
+  );
+
   const clearFeedback = useCallback(() => {
     setError(null);
     setSuccessMessage(null);
@@ -141,6 +185,7 @@ export function useMobiliteCatalog(token: string | null, enabled = true) {
     dispositifs,
     myDiagnostics,
     latestDiagnostic,
+    myProposedPoints,
     loading,
     pendingAction,
     error,
@@ -148,6 +193,7 @@ export function useMobiliteCatalog(token: string | null, enabled = true) {
     refresh,
     runDiagnostic,
     addPoint,
+    proposePoint,
     addDispositif,
     clearFeedback,
   };

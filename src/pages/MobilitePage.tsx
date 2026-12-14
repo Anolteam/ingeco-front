@@ -80,7 +80,9 @@ export function MobilitePage({
   }, [mapPoints, userLocation.position]);
 
   const canPublish =
-    user?.type_profil === 'admin' || user?.type_profil === 'partenaire';
+    user?.type_profil === 'admin' ||
+    user?.type_profil === 'partenaire' ||
+    user?.type_profil === 'moderateur';
   const activeError = catalog.error ?? transport.error;
   const activeSuccess = catalog.successMessage ?? transport.successMessage;
 
@@ -374,16 +376,20 @@ export function MobilitePage({
                     points={catalog.points}
                     loading={catalog.loading}
                     canPublish={canPublish}
+                    canPropose={Boolean(token && user)}
+                    myProposedPoints={catalog.myProposedPoints}
                     pendingAction={catalog.pendingAction}
                     showMap={false}
                     selectedPoint={selectedPoint}
                     userLocation={userLocation.position}
                     proximityRadiusKm={PROXIMITY_RADIUS_KM}
                     onRequestLocation={() => void userLocation.locate()}
+                    onLoginRequest={onLoginRequest}
                     onFilteredPointsChange={setFilteredMapPoints}
                     onSelectPoint={setSelectedPoint}
                     onChooseDestination={openDestinationInTransport}
                     onCreatePoint={catalog.addPoint}
+                    onProposePoint={catalog.proposePoint}
                   />
                 )}
 

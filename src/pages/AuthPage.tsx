@@ -6,7 +6,6 @@ import {
   Button,
   CheckboxField,
   SegmentedControl,
-  SelectField,
   TextField,
   ThemeToggle,
 } from '../components/ui';
@@ -17,7 +16,6 @@ import type {
   OAuthProviderId,
   OAuthProviderInfo,
   RegisterUserDTO,
-  TypeProfil,
 } from '../types/auth';
 
 type AuthMode = 'login' | 'register';
@@ -96,7 +94,6 @@ export function AuthPage({
   const [nom, setNom] = useState('');
   const [registerEmail, setRegisterEmail] = useState('');
   const [registerPassword, setRegisterPassword] = useState('');
-  const [typeProfil, setTypeProfil] = useState<Exclude<TypeProfil, 'admin'>>('usager');
   const [consentement, setConsentement] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [socialNotice, setSocialNotice] = useState<string | null>(null);
@@ -143,7 +140,7 @@ export function AuthPage({
       setOauthPending(provider.id);
       const result = await authService.getOAuthAuthorizeUrl(provider.id, {
         mode,
-        typeProfil,
+        typeProfil: 'usager',
         frontendOrigin: window.location.origin,
       });
       if (onOAuthRedirect) {
@@ -191,7 +188,7 @@ export function AuthPage({
       nom: nom.trim(),
       email: registerEmail.trim(),
       mot_de_passe: registerPassword,
-      type_profil: typeProfil,
+      type_profil: 'usager',
       consentement_rgpd: consentement,
     });
     setLoginEmail(registerEmail.trim());
@@ -339,19 +336,13 @@ export function AuthPage({
                   value={registerPassword}
                   onChange={(e) => setRegisterPassword(e.target.value)}
                 />
-                <SelectField
-                  id="register-profil"
-                  label="Type de profil"
-                  value={typeProfil}
-                  onChange={(e) =>
-                    setTypeProfil(e.target.value as Exclude<TypeProfil, 'admin'>)
-                  }
-                  options={[
-                    { value: 'usager', label: 'Usager·ère / Habitant·e' },
-                    { value: 'partenaire', label: 'Partenaire / Recruteur' },
-                    { value: 'chauffeur', label: 'Chauffeur solidaire' },
-                  ]}
-                />
+                <div className="rounded-[var(--radius-sm)] border border-border bg-surface-200/70 px-3 py-2 text-xs leading-relaxed text-ink-muted">
+                  Toute inscription crée un compte <strong className="text-ink">Usager</strong>.
+                  Vous pourrez ensuite demander à devenir{' '}
+                  <strong className="text-ink">Chauffeur solidaire</strong> ou{' '}
+                  <strong className="text-ink">Partenaire</strong> depuis votre profil{' '}
+                  <strong className="text-ink">Mon espace</strong>.
+                </div>
                 <CheckboxField
                   id="register-rgpd"
                   label="J'accepte la politique de confidentialité pour le suivi de mes démarches."

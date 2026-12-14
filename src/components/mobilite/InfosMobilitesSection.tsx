@@ -4,6 +4,8 @@ import type {
   CategoriePointMobilite,
   CreatePointMobiliteDTO,
   PointMobilite,
+  ProposePointMobiliteDTO,
+  StatutValidationPoint,
   UserGeoPosition,
 } from '../../types/mobilite';
 import { CATEGORIE_POINT_META, CATEGORIE_POINT_OPTIONS } from '../../utils/mobilite';
@@ -29,36 +31,53 @@ import {
 } from '../ui';
 import { MobiliteMap } from './MobiliteMap';
 
+const VALIDATION_STATUS_META: Record<
+  StatutValidationPoint,
+  { label: string; tone: 'brand' | 'success' | 'danger' }
+> = {
+  en_attente: { label: 'En attente de validation', tone: 'brand' },
+  valide: { label: 'Validé', tone: 'success' },
+  refuse: { label: 'Refusé', tone: 'danger' },
+};
+
 export interface InfosMobilitesSectionProps {
   points: PointMobilite[];
   loading: boolean;
   canPublish: boolean;
+  canPropose?: boolean;
+  myProposedPoints?: PointMobilite[];
   pendingAction: boolean;
   showMap?: boolean;
   selectedPoint?: PointMobilite | null;
   userLocation?: UserGeoPosition | null;
   proximityRadiusKm?: number;
   onRequestLocation?: () => void;
+  onLoginRequest?: () => void;
   onFilteredPointsChange?: (points: PointMobilite[]) => void;
   onSelectPoint?: (point: PointMobilite) => void;
   onChooseDestination?: (address: string) => void;
   onCreatePoint: (dto: CreatePointMobiliteDTO) => Promise<PointMobilite | undefined>;
+  onProposePoint?: (dto: ProposePointMobiliteDTO) => Promise<PointMobilite | undefined>;
 }
 
 export function InfosMobilitesSection({
   points,
   loading,
   canPublish,
+  canPropose = false,
+  myProposedPoints = [],
   pendingAction,
   showMap = true,
   selectedPoint: controlledSelection,
   userLocation = null,
   proximityRadiusKm = PROXIMITY_RADIUS_KM,
   onRequestLocation,
+  onLoginRequest,
   onFilteredPointsChange,
   onSelectPoint,
   onChooseDestination,
   onCreatePoint,
+  onProposePoint,
 }: InfosMobilitesSectionProps) {
   const [categorie, setCategorie] = useState<CategoriePointMobilite | 'ALL'>('ALL');
   const [pmrOnly, setPmrOnly] = useState(false);
@@ -132,19 +151,36 @@ export function InfosMobilitesSection({
     onSelectPoint?.(pt);
   };
 
+  const canShowFormToggle = canPublish || (canPropose && Boolean(onProposePoint));
+
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    await onCreatePoint({
-      nom: nom.trim(),
-      categorie: newCategorie,
-      description: description.trim(),
-      adresse: adresse.trim(),
-      commune: commune.trim(),
-      code_postal: codePostal.trim(),
-      latitude: userLocation?.latitude ?? 48.915,
-      longitude: userLocation?.longitude ?? 2.435,
-      accessible_pmr: accessiblePmr,
-    });
+    if (canPublish) {
+      await onCreatePoint({
+        nom: nom.trim(),
+        categorie: newCategorie,
+        description: description.trim(),
+        adresse: adresse.trim(),
+        commune: commune.trim(),
+        code_postal: codePostal.trim(),
+        latitude: userLocation?.latitude ?? 48.915,
+        longitude: userLocation?.longitude ?? 2.435,
+        accessible_pmr: accessiblePmr,
+      });
+    } else if (onProposePoint) {
+      await onProposePoint({
+        nom: nom.trim(),
+        categorie: newCategorie,
+        description: description.trim() ? description.trim() : undefined,
+        adresse: adresse.trim(),
+        commune: commune.trim(),
+        code_postal: codePostal.trim(),
+        ...(userLocation
+          ? { latitude: userLocation.latitude, longitude: userLocation.longitude }
+          : {}),
+        accessible_pmr: accessiblePmr,
+      });
+    }
     setNom('');
     setAdresse('');
     setCommune('');
@@ -171,21 +207,39 @@ export function InfosMobilitesSection({
           checked={pmrOnly}
           onChange={setPmrOnly}
         />
-        {canPublish && (
+        {canShowFormToggle ? (
           <Button
             variant={showForm ? 'secondary' : 'cta'}
             size="sm"
             onClick={() => setShowForm((prev) => !prev)}
           >
             <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
-            {showForm ? 'Fermer le formulaire' : 'Ajouter un point mobilité'}
+            {showForm
+              ? 'Fermer le formulaire'
+              : canPublish
+                ? 'Ajouter un point mobilité'
+                : "Proposer un point d'intérêt"}
           </Button>
+        ) : (
+          onLoginRequest && (
+            <Button variant="secondary" size="sm" onClick={onLoginRequest}>
+              <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+              Proposer un point d&apos;intérêt
+            </Button>
+          )
         )}
       </div>
 
-      {showForm && canPublish && (
+      {showForm && (
         <Card surface="200" padding="md">
           <form onSubmit={(e) => void handleCreate(e)} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <p className="text-xs text-ink-muted">
+                {canPublish
+                  ? 'Le point sera publié immédiatement sur la carte.'
+                  : 'Votre proposition sera examinée par un modérateur avant publication. La description est facultative.'}
+              </p>
+            </div>
             <TextField
               id="pt-nom"
               label="Nom du point"
@@ -230,9 +284,9 @@ export function InfosMobilitesSection({
             <div className="sm:col-span-2">
               <TextareaField
                 id="pt-desc"
-                label="Description"
-                required
+                label="Description (optionnelle)"
                 rows={2}
+                placeholder="Horaires, repère d'accès ou précision utile (facultatif)..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
@@ -246,7 +300,7 @@ export function InfosMobilitesSection({
             </div>
             <div className="sm:col-span-2">
               <Button type="submit" variant="cta" loading={pendingAction}>
-                Enregistrer le point mobilité
+                {canPublish ? 'Enregistrer le point mobilité' : 'Envoyer la proposition'}
               </Button>
             </div>
           </form>
@@ -493,6 +547,40 @@ export function InfosMobilitesSection({
             </Card>
           )}
         </>
+      )}
+      {myProposedPoints.length > 0 && (
+        <Card surface="200" padding="md" className="space-y-2">
+          <CardHeader className="p-0">
+            <CardTitle>Mes points d&apos;intérêt proposés ({myProposedPoints.length})</CardTitle>
+          </CardHeader>
+          <CardContent className="mt-0 p-0">
+            <ul className="space-y-2">
+              {myProposedPoints.map((pt) => {
+                const status = pt.statut_validation ?? 'en_attente';
+                const statusMeta = VALIDATION_STATUS_META[status];
+                return (
+                  <li
+                    key={pt.id_point}
+                    className="rounded-[var(--radius-sm)] border border-border bg-surface-100 p-2.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-ink">{pt.nom}</span>
+                      <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+                    </div>
+                    <p className="mt-0.5 text-ink-muted">
+                      {pt.adresse}, {pt.code_postal} {pt.commune}
+                    </p>
+                    {pt.motif_moderation && (
+                      <p className="mt-1 font-medium text-ink">
+                        Note de modération : {pt.motif_moderation}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

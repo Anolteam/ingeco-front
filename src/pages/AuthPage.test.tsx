@@ -86,7 +86,7 @@ describe('AuthPage', () => {
     await user.type(screen.getByLabelText('Nom', { exact: true }), 'Benali');
     await user.type(screen.getByLabelText(/Email d'inscription/i), 'karim@ingeco.fr');
     await user.type(screen.getByLabelText(/Mot de passe d'inscription/i), 'StrongPass123!');
-    await user.selectOptions(screen.getByLabelText('Type de profil'), 'chauffeur');
+    expect(screen.getByText(/Toute inscription crée un compte/i)).toBeInTheDocument();
     await user.click(screen.getByLabelText(/politique de confidentialité/i));
     await user.click(screen.getByRole('button', { name: "S'inscrire" }));
 
@@ -95,7 +95,7 @@ describe('AuthPage', () => {
       nom: 'Benali',
       email: 'karim@ingeco.fr',
       mot_de_passe: 'StrongPass123!',
-      type_profil: 'chauffeur',
+      type_profil: 'usager',
       consentement_rgpd: true,
     });
     expect(screen.getByRole('heading', { name: 'Connexion' })).toBeInTheDocument();

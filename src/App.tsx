@@ -18,6 +18,7 @@ import { AuthPage } from './pages/AuthPage';
 import { ChauffeurWorkspacePage } from './pages/ChauffeurWorkspacePage';
 import { EmploiPage } from './pages/EmploiPage';
 import { MobilitePage } from './pages/MobilitePage';
+import { ModerationPage } from './pages/ModerationPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ServicesPage } from './pages/ServicesPage';
 
@@ -53,7 +54,10 @@ export function App() {
   const mobiliteCatalog = useMobiliteCatalog(token);
 
   const effectiveView: AppView =
-    !user && (activeView === 'profil' || activeView === 'espace-chauffeur')
+    !user &&
+    (activeView === 'profil' ||
+      activeView === 'espace-chauffeur' ||
+      activeView === 'moderation')
       ? 'auth'
       : activeView;
 
@@ -121,6 +125,10 @@ export function App() {
         clearFeedback();
         setActiveView('espace-chauffeur');
       }}
+      onOpenModeration={() => {
+        clearFeedback();
+        setActiveView('moderation');
+      }}
       onLogout={() => {
         setLastTab('accueil');
         setActiveView('accueil');
@@ -130,16 +138,32 @@ export function App() {
       {effectiveView === 'profil' && user ? (
         <ProfilePage
           user={user}
+          token={token}
           demarches={demarches}
           favoris={favoris}
           onBack={() => setActiveView(lastTab === 'profil' ? 'accueil' : lastTab)}
           onOpenWorkspace={() => setActiveView('espace-chauffeur')}
           onOpenMobilite={() => selectTab('mobilite')}
+          onOpenModeration={() => setActiveView('moderation')}
           onLogout={() => {
             setLastTab('accueil');
             setActiveView('accueil');
             logout();
           }}
+        />
+      ) : effectiveView === 'moderation' && user && token ? (
+        <ModerationPage
+          token={token}
+          currentUser={user}
+          offers={offers}
+          onUpdateOffer={async (id, dto) => {
+            await editOffer(id, dto, token);
+          }}
+          onDeleteOffer={async (id) => {
+            await removeOffer(id, token);
+          }}
+          onRefreshMobilityCatalog={mobiliteCatalog.refresh}
+          onBack={() => setActiveView('profil')}
         />
       ) : effectiveView === 'espace-chauffeur' && user && token ? (
         <ChauffeurWorkspacePage

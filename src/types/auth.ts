@@ -1,4 +1,4 @@
-export type TypeProfil = 'usager' | 'chauffeur' | 'partenaire' | 'admin';
+export type TypeProfil = 'usager' | 'chauffeur' | 'partenaire' | 'moderateur' | 'admin';
 
 export interface UsagerProfile {
   statut_prioritaire: boolean;
@@ -61,4 +61,37 @@ export interface OAuthProviderInfo {
 export interface OAuthAuthorizeResponse {
   provider: OAuthProviderId;
   authorization_url: string;
+}
+
+export type RoleDemande = 'chauffeur' | 'partenaire';
+export type StatutRoleRequest = 'en_attente' | 'approuvee' | 'refusee';
+
+export interface RoleRequestRead {
+  id_demande: number;
+  id_utilisateur: number;
+  nom_utilisateur: string;
+  email_utilisateur: string;
+  role_actuel: TypeProfil;
+  role_souhaite: RoleDemande;
+  motivation: string;
+  offre_proposee: string;
+  structure_nom?: string | null;
+  telephone_contact?: string | null;
+  statut: StatutRoleRequest;
+  commentaire_moderation?: string | null;
+  date_creation: string;
+  date_decision?: string | null;
+}
+
+export interface CreateRoleRequestDTO {
+  role_souhaite: RoleDemande;
+  motivation: string;
+  offre_proposee: string;
+  structure_nom?: string;
+  telephone_contact?: string;
+}
+
+export interface RoleRequestDecisionDTO {
+  statut: 'approuvee' | 'refusee';
+  commentaire_moderation?: string;
 }
