@@ -82,10 +82,58 @@ describe('Mobilite secondary sections', () => {
     await user.type(screen.getByLabelText('Commune'), 'Bobigny');
     await user.clear(screen.getByLabelText('Code postal'));
     await user.type(screen.getByLabelText('Code postal'), '93000');
-    await user.type(screen.getByLabelText('Description'), 'Station vélos libre-service.');
+    await user.type(screen.getByLabelText('Description (optionnelle)'), 'Station vélos libre-service.');
     await user.click(screen.getByRole('button', { name: 'Enregistrer le point mobilité' }));
 
     expect(onCreatePoint).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows usager to propose a POI without description and displays moderation status', async () => {
+    const user = userEvent.setup();
+    const onProposePoint = vi.fn().mockResolvedValue({
+      ...mockPoints[0],
+      id_point: 99,
+      nom: 'Point vélo mairie',
+      description: '',
+      statut_validation: 'en_attente',
+    });
+
+    render(
+      <InfosMobilitesSection
+        points={mockPoints}
+        loading={false}
+        canPublish={false}
+        canPropose
+        myProposedPoints={[
+          {
+            ...mockPoints[0],
+            id_point: 98,
+            nom: 'Arrêt bus solidaire',
+            statut_validation: 'en_attente',
+          },
+        ]}
+        pendingAction={false}
+        onCreatePoint={vi.fn()}
+        onProposePoint={onProposePoint}
+      />,
+    );
+
+    expect(screen.getByText(/Arrêt bus solidaire/)).toBeInTheDocument();
+    expect(screen.getByText('En attente de validation')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: "Proposer un point d'intérêt" }));
+    await user.type(screen.getByLabelText('Nom du point'), 'Point vélo mairie');
+    await user.type(screen.getByLabelText('Adresse'), '1 Place Salvador Allende');
+    await user.type(screen.getByLabelText('Commune'), 'Bobigny');
+    await user.click(screen.getByRole('button', { name: 'Envoyer la proposition' }));
+
+    expect(onProposePoint).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nom: 'Point vélo mairie',
+        description: undefined,
+        commune: 'Bobigny',
+      }),
+    );
   });
 
   it('SupervisionAdminSection filters rides and issues transport vouchers', async () => {

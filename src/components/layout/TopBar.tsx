@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { ChevronDown, LogOut, Navigation, User } from 'lucide-react';
+import { ChevronDown, LogOut, Navigation, Scale, ShieldCheck, User } from 'lucide-react';
 import type { ResolvedTheme, ThemePreference } from '../../hooks/useTheme';
 import type { UserRead } from '../../types/auth';
 import { Button, ThemeToggle } from '../ui';
@@ -18,6 +18,8 @@ export interface TopBarProps {
   onOpenAuth: () => void;
   onOpenProfile: () => void;
   onOpenChauffeurWorkspace: () => void;
+  onOpenModeration?: () => void;
+  onOpenPrivacy?: () => void;
   onLogout: () => void;
 }
 
@@ -34,12 +36,16 @@ export function TopBar({
   onOpenAuth,
   onOpenProfile,
   onOpenChauffeurWorkspace,
+  onOpenModeration,
+  onOpenPrivacy,
   onLogout,
 }: TopBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuWrapperRef = useRef<HTMLDivElement | null>(null);
   const navButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const hasDriverWorkspace = user?.type_profil === 'chauffeur' || user?.type_profil === 'admin';
+  const hasModerationWorkspace =
+    user?.type_profil === 'moderateur' || user?.type_profil === 'admin';
   const activeTab = getActiveNavTab(activeView);
   const initials = user
     ? `${user.prenom.charAt(0)}${user.nom.charAt(0)}`.toUpperCase()
@@ -144,6 +150,36 @@ export function TopBar({
                     <span>Mon Espace Chauffeur</span>
                   </button>
                 )}
+
+                {hasModerationWorkspace && onOpenModeration && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onOpenModeration();
+                    }}
+                    className="flex min-h-[44px] w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm font-semibold text-ink transition-colors duration-[var(--transition-duration)] hover:bg-surface-200 focus-visible:bg-surface-200"
+                  >
+                    <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" className="text-brand" />
+                    <span>Espace modération</span>
+                  </button>
+                )}
+
+                {onOpenPrivacy && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onOpenPrivacy();
+                    }}
+                    className="flex min-h-[44px] w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm font-semibold text-ink transition-colors duration-[var(--transition-duration)] hover:bg-surface-200 focus-visible:bg-surface-200"
+                  >
+                    <Scale size={16} strokeWidth={1.75} aria-hidden="true" className="text-brand" />
+                    <span>Droits &amp; RGPD</span>
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -163,10 +199,24 @@ export function TopBar({
           </Button>
         </>
       ) : (
-        <Button variant="cta" size="sm" onClick={onOpenAuth} className="min-h-[44px]">
-          <span className="hidden sm:inline">Connexion / Inscription</span>
-          <span className="sm:hidden">Connexion</span>
-        </Button>
+        <>
+          {onOpenPrivacy && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onOpenPrivacy}
+              aria-label="Droits RGPD et cookies"
+              className="min-h-[44px]"
+            >
+              <Scale size={15} strokeWidth={1.75} aria-hidden="true" />
+              <span className="hidden lg:inline">RGPD</span>
+            </Button>
+          )}
+          <Button variant="cta" size="sm" onClick={onOpenAuth} className="min-h-[44px]">
+            <span className="hidden sm:inline">Connexion / Inscription</span>
+            <span className="sm:hidden">Connexion</span>
+          </Button>
+        </>
       )}
     </div>
   );

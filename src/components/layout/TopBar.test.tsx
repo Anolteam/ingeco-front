@@ -43,6 +43,34 @@ describe('TopBar', () => {
     expect(baseProps.onOpenAuth).toHaveBeenCalledTimes(1);
   });
 
+  it('opens moderator and RGPD entries from user menu and visitor bar', async () => {
+    const user = userEvent.setup();
+    const onOpenPrivacy = vi.fn();
+    const onOpenModeration = vi.fn();
+
+    const { rerender } = render(
+      <TopBar {...baseProps} onOpenPrivacy={onOpenPrivacy} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Droits RGPD et cookies' }));
+    expect(onOpenPrivacy).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <TopBar
+        {...baseProps}
+        user={{ ...mockChauffeurUser, type_profil: 'moderateur' }}
+        onOpenPrivacy={onOpenPrivacy}
+        onOpenModeration={onOpenModeration}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: /Moussa Diallo \(moderateur\)/i }));
+    await user.click(screen.getByRole('menuitem', { name: 'Espace modération' }));
+    expect(onOpenModeration).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: /Moussa Diallo \(moderateur\)/i }));
+    await user.click(screen.getByRole('menuitem', { name: 'Droits & RGPD' }));
+    expect(onOpenPrivacy).toHaveBeenCalledTimes(2);
+  });
+
   it('supports keyboard navigation across desktop navigation tabs', async () => {
     const user = userEvent.setup();
     render(<TopBar {...baseProps} />);

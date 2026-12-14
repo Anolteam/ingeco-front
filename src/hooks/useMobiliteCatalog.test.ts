@@ -12,6 +12,8 @@ vi.mock('../services/mobiliteService', () => ({
     createDispositif: vi.fn(),
     evaluateDiagnostic: vi.fn(),
     getMyDiagnostics: vi.fn(),
+    getMyProposedPoints: vi.fn(),
+    proposePoint: vi.fn(),
   },
 }));
 
@@ -23,6 +25,7 @@ describe('useMobiliteCatalog', () => {
     mockedService.getPoints.mockResolvedValue(mockPoints);
     mockedService.getDispositifs.mockResolvedValue(mockDispositifs);
     mockedService.getMyDiagnostics.mockResolvedValue([mockDiagnostic]);
+    mockedService.getMyProposedPoints.mockResolvedValue([]);
   });
 
   it('loads points, dispositifs, and user diagnostics when authenticated', async () => {
@@ -98,6 +101,22 @@ describe('useMobiliteCatalog', () => {
       ).rejects.toThrow('Calcul impossible');
     });
     expect(result.current.error).toBe('Calcul impossible');
+
+    mockedService.proposePoint.mockResolvedValueOnce({
+      ...mockPoints[0],
+      id_point: 55,
+      statut_validation: 'en_attente',
+    });
+    await act(async () => {
+      await result.current.proposePoint({
+        nom: 'Abri vélo',
+        categorie: 'velo_partage',
+        adresse: 'Place Mairie',
+        commune: 'Bobigny',
+        code_postal: '93000',
+      });
+    });
+    expect(result.current.myProposedPoints[0]?.id_point).toBe(55);
 
     act(() => {
       result.current.clearFeedback();

@@ -321,22 +321,46 @@ describe('mobiliteService', () => {
     );
   });
 
-  it('clears driver GPS position for RGPD withdrawal', async () => {
-    mockedApiClient.mockResolvedValueOnce({
-      success: true,
-      data: {
-        id_trajet: 12,
-        statut_trajet: 'en_cours',
-        latitude: 48.92,
-        longitude: 2.4,
-        distance_restante_km: 3,
-        eta_minutes: 8,
-        progression_pct: 60,
-        source_position: 'estimation',
-        updated_at: '2026-12-13T12:00:00Z',
-      },
-    });
+  it('supports POI proposals, moderation endpoints, and clearing driver GPS position', async () => {
+    mockedApiClient
+      .mockResolvedValueOnce({ success: true, data: mockPoints[0] })
+      .mockResolvedValueOnce({ success: true, data: [mockPoints[0]] })
+      .mockResolvedValueOnce({ success: true, data: [mockPoints[0]] })
+      .mockResolvedValueOnce({ success: true, data: mockPoints[0] })
+      .mockResolvedValueOnce({ success: true, data: null })
+      .mockResolvedValueOnce({
+        success: true,
+        data: {
+          id_trajet: 12,
+          statut_trajet: 'en_cours',
+          latitude: 48.92,
+          longitude: 2.4,
+          distance_restante_km: 3,
+          eta_minutes: 8,
+          progression_pct: 60,
+          source_position: 'estimation',
+          updated_at: '2026-12-13T12:00:00Z',
+        },
+      });
 
+    await mobiliteService.proposePoint(
+      {
+        nom: 'Abri vélo',
+        categorie: 'velo_partage',
+        adresse: 'Place de la Mairie',
+        commune: 'Bobigny',
+        code_postal: '93000',
+      },
+      'tok-u',
+    );
+    await mobiliteService.getMyProposedPoints('tok-u');
+    await mobiliteService.getPointsForModeration('tok-mod', 'en_attente');
+    await mobiliteService.moderatePoint(
+      1,
+      { statut_validation: 'valide', motif_moderation: 'OK' },
+      'tok-mod',
+    );
+    await mobiliteService.deletePoint(1, 'tok-mod');
     const cleared = await mobiliteService.clearTrajetPosition(12, 'tok-c');
     expect(cleared.source_position).toBe('estimation');
     expect(mockedApiClient).toHaveBeenLastCalledWith('/mobilite/chauffeur/courses/12/position', {

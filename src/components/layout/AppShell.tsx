@@ -16,6 +16,8 @@ export interface AppShellProps {
   onOpenAuth: () => void;
   onOpenProfile: () => void;
   onOpenChauffeurWorkspace: () => void;
+  onOpenModeration?: () => void;
+  onOpenPrivacy?: () => void;
   onLogout: () => void;
   children: ReactNode;
 }
@@ -30,6 +32,8 @@ export function AppShell({
   onOpenAuth,
   onOpenProfile,
   onOpenChauffeurWorkspace,
+  onOpenModeration,
+  onOpenPrivacy,
   onLogout,
   children,
 }: AppShellProps) {
@@ -55,6 +59,8 @@ export function AppShell({
           onOpenAuth={onOpenAuth}
           onOpenProfile={onOpenProfile}
           onOpenChauffeurWorkspace={onOpenChauffeurWorkspace}
+          onOpenModeration={onOpenModeration}
+          onOpenPrivacy={onOpenPrivacy}
           onLogout={onLogout}
         />
       )}

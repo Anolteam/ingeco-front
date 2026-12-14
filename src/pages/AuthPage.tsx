@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { FIGMA_ASSETS } from '../assets/figma';
 import {
@@ -6,14 +6,56 @@ import {
   Button,
   CheckboxField,
   SegmentedControl,
-  SelectField,
   TextField,
   ThemeToggle,
 } from '../components/ui';
 import type { ResolvedTheme, ThemePreference } from '../hooks/useTheme';
-import type { LoginCredentialsDTO, RegisterUserDTO, TypeProfil } from '../types/auth';
+import { authService } from '../services/authService';
+import type {
+  LoginCredentialsDTO,
+  OAuthProviderId,
+  OAuthProviderInfo,
+  RegisterUserDTO,
+} from '../types/auth';
 
 type AuthMode = 'login' | 'register';
+
+interface SocialProviderItem {
+  id: OAuthProviderId;
+  label: string;
+  icon: string;
+  defaultEnvVars: string[];
+  defaultNote?: string;
+}
+
+const SOCIAL_PROVIDERS: readonly SocialProviderItem[] = [
+  {
+    id: 'google',
+    label: 'Google',
+    icon: FIGMA_ASSETS.iconGoogle,
+    defaultEnvVars: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+  },
+  {
+    id: 'indeed',
+    label: 'Indeed',
+    icon: FIGMA_ASSETS.iconIndeed,
+    defaultEnvVars: ['INDEED_CLIENT_ID', 'INDEED_CLIENT_SECRET'],
+    defaultNote: 'Requiert une application partenaire approuvée par Indeed Developer.',
+  },
+  {
+    id: 'france_identite',
+    label: 'France Identité',
+    icon: FIGMA_ASSETS.iconFranceIdentite,
+    defaultEnvVars: ['FRANCE_IDENTITE_CLIENT_ID', 'FRANCE_IDENTITE_CLIENT_SECRET'],
+    defaultNote: 'Requiert une habilitation FranceConnect / FranceConnect+ (DINUM).',
+  },
+  {
+    id: 'linkedin',
+    label: 'LinkedIn',
+    icon: FIGMA_ASSETS.iconLinkedIn,
+    defaultEnvVars: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'],
+  },
+];
 
 export interface AuthPageProps {
   loading: boolean;
@@ -27,6 +69,8 @@ export interface AuthPageProps {
   onLogin: (credentials: LoginCredentialsDTO) => Promise<void>;
   onRegister: (data: RegisterUserDTO) => Promise<void>;
   onModeChange?: () => void;
+  onOAuthRedirect?: (url: string) => void;
+  onOpenPrivacy?: () => void;
 }
 
 export function AuthPage({
@@ -41,6 +85,8 @@ export function AuthPage({
   onLogin,
   onRegister,
   onModeChange,
+  onOAuthRedirect,
+  onOpenPrivacy,
 }: AuthPageProps) {
   const [mode, setMode] = useState<AuthMode>('login');
   const [loginEmail, setLoginEmail] = useState('');
@@ -50,25 +96,89 @@ export function AuthPage({
   const [nom, setNom] = useState('');
   const [registerEmail, setRegisterEmail] = useState('');
   const [registerPassword, setRegisterPassword] = useState('');
-  const [typeProfil, setTypeProfil] = useState<Exclude<TypeProfil, 'admin'>>('usager');
   const [consentement, setConsentement] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [socialNotice, setSocialNotice] = useState<string | null>(null);
+  const [oauthProviders, setOauthProviders] = useState<Record<string, OAuthProviderInfo>>({});
+  const [oauthPending, setOauthPending] = useState<OAuthProviderId | null>(null);
+
+  useEffect(() => {
+    if (typeof authService.getOAuthProviders !== 'function') return;
+    let cancelled = false;
+    authService
+      .getOAuthProviders()
+      .then((list) => {
+        if (cancelled) return;
+        const nextMap: Record<string, OAuthProviderInfo> = {};
+        for (const item of list) {
+          nextMap[item.id] = item;
+        }
+        setOauthProviders(nextMap);
+      })
+      .catch(() => {
+        // Silently retain fallback provider metadata when backend lookup is unavailable
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleOAuthClick = async (provider: SocialProviderItem) => {
+    setLocalError(null);
+    setSocialNotice(null);
+    const serverInfo = oauthProviders[provider.id];
+    const configured = serverInfo?.configured ?? false;
+
+    if (!configured) {
+      const envList = (serverInfo?.required_env_vars ?? provider.defaultEnvVars).join(' et ');
+      const note = serverInfo?.availability_note ?? provider.defaultNote;
+      setSocialNotice(
+        `La connexion et l'inscription via ${provider.label} sont prêtes (OAuth 2.0 / OIDC). Configurez ${envList} dans back/.env pour l'activer.${note ? ` ${note}` : ''}`,
+      );
+      return;
+    }
+
+    try {
+      setOauthPending(provider.id);
+      const result = await authService.getOAuthAuthorizeUrl(provider.id, {
+        mode,
+        typeProfil: 'usager',
+        frontendOrigin: window.location.origin,
+      });
+      if (onOAuthRedirect) {
+        onOAuthRedirect(result.authorization_url);
+      } else {
+        window.location.assign(result.authorization_url);
+      }
+    } catch (err: unknown) {
+      setLocalError(
+        err instanceof Error
+          ? err.message
+          : `Impossible de démarrer l'authentification ${provider.label}.`,
+      );
+    } finally {
+      setOauthPending(null);
+    }
+  };
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
     setLocalError(null);
+    setSocialNotice(null);
     onModeChange?.();
   };
 
   const handleLoginSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLocalError(null);
+    setSocialNotice(null);
     await onLogin({ email: loginEmail.trim(), mot_de_passe: loginPassword });
   };
 
   const handleRegisterSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLocalError(null);
+    setSocialNotice(null);
     if (!consentement) {
       setLocalError(
         'Merci de cocher votre accord sur la politique de confidentialité pour créer votre compte.',
@@ -80,7 +190,7 @@ export function AuthPage({
       nom: nom.trim(),
       email: registerEmail.trim(),
       mot_de_passe: registerPassword,
-      type_profil: typeProfil,
+      type_profil: 'usager',
       consentement_rgpd: consentement,
     });
     setLoginEmail(registerEmail.trim());
@@ -166,6 +276,7 @@ export function AuthPage({
             )}
 
             {successMessage && <AlertBanner tone="success">{successMessage}</AlertBanner>}
+            {socialNotice && <AlertBanner tone="info">{socialNotice}</AlertBanner>}
 
             {mode === 'login' ? (
               <form onSubmit={(e) => void handleLoginSubmit(e)} className="space-y-4">
@@ -227,19 +338,13 @@ export function AuthPage({
                   value={registerPassword}
                   onChange={(e) => setRegisterPassword(e.target.value)}
                 />
-                <SelectField
-                  id="register-profil"
-                  label="Type de profil"
-                  value={typeProfil}
-                  onChange={(e) =>
-                    setTypeProfil(e.target.value as Exclude<TypeProfil, 'admin'>)
-                  }
-                  options={[
-                    { value: 'usager', label: 'Usager·ère / Habitant·e' },
-                    { value: 'partenaire', label: 'Partenaire / Recruteur' },
-                    { value: 'chauffeur', label: 'Chauffeur solidaire' },
-                  ]}
-                />
+                <div className="rounded-[var(--radius-sm)] border border-border bg-surface-200/70 px-3 py-2 text-xs leading-relaxed text-ink-muted">
+                  Toute inscription crée un compte <strong className="text-ink">Usager</strong>.
+                  Vous pourrez ensuite demander à devenir{' '}
+                  <strong className="text-ink">Chauffeur solidaire</strong> ou{' '}
+                  <strong className="text-ink">Partenaire</strong> depuis votre profil{' '}
+                  <strong className="text-ink">Mon espace</strong>.
+                </div>
                 <CheckboxField
                   id="register-rgpd"
                   label="J'accepte la politique de confidentialité pour le suivi de mes démarches."
@@ -253,7 +358,42 @@ export function AuthPage({
               </form>
             )}
 
-            <div className="pt-1">
+            <div className="space-y-3 pt-1">
+              <div className="flex items-center gap-3">
+                <span className="h-px flex-1 bg-border" />
+                <span className="text-xs font-light text-ink-muted">ou continuez avec</span>
+                <span className="h-px flex-1 bg-border" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                {SOCIAL_PROVIDERS.map((provider) => {
+                  const isConfigured = oauthProviders[provider.id]?.configured ?? false;
+                  return (
+                    <button
+                      key={provider.id}
+                      type="button"
+                      aria-label={`Continuer avec ${provider.label}`}
+                      disabled={oauthPending === provider.id || loading}
+                      onClick={() => void handleOAuthClick(provider)}
+                      className="flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-border bg-surface-100 px-3 py-2 text-xs font-medium text-ink transition-colors duration-[var(--transition-duration)] hover:bg-surface-200 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                    >
+                      <img
+                        src={provider.icon}
+                        alt=""
+                        className="h-4 w-4 shrink-0 object-contain"
+                      />
+                      <span className="truncate">{provider.label}</span>
+                      {isConfigured && (
+                        <span
+                          aria-hidden="true"
+                          className="h-1.5 w-1.5 shrink-0 rounded-full bg-success"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
               <p className="text-center text-xs text-ink-muted">
                 {mode === 'login' ? (
                   <>
@@ -279,6 +419,18 @@ export function AuthPage({
                   </>
                 )}
               </p>
+
+              {onOpenPrivacy && (
+                <p className="text-center text-xs text-ink-muted">
+                  <button
+                    type="button"
+                    onClick={onOpenPrivacy}
+                    className="font-medium text-ink underline underline-offset-2 hover:text-brand"
+                  >
+                    Consulter mes droits RGPD &amp; cookies
+                  </button>
+                </p>
+              )}
             </div>
           </div>
         </div>

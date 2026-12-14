@@ -17,5 +17,18 @@ if [ ! -d "/app/node_modules" ] || [ -z "$(ls -A /app/node_modules 2>/dev/null)"
     fi
 fi
 
+# Auto-sync node_modules if package.json or package-lock.json changed
+DEPS_HASH="$(cat /app/package.json /app/package-lock.json 2>/dev/null | sha256sum | awk '{print $1}')"
+CURRENT_HASH="$(cat /app/node_modules/.deps-hash 2>/dev/null || true)"
+if [ "$DEPS_HASH" != "$CURRENT_HASH" ]; then
+    echo "[FRONT] Dependencies changed (or unverified); syncing node_modules..."
+    if [ -f /app/package-lock.json ]; then
+        npm ci || npm install
+    else
+        npm install
+    fi
+    printf '%s\n' "$DEPS_HASH" > /app/node_modules/.deps-hash
+fi
+
 echo "[FRONT] Starting frontend development server with hot reload..."
 exec "$@"

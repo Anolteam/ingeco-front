@@ -9,7 +9,9 @@ export type ServiceSubId =
 export type AppView =
   | PrimaryTabId
   | 'auth'
-  | 'espace-chauffeur';
+  | 'espace-chauffeur'
+  | 'moderation'
+  | 'droits-rgpd';
 
 export interface DockItem {
   id: NavTabId;

@@ -50,7 +50,7 @@ function canCreateOffer(user: UserRead | null): boolean {
 
 function canManageOffer(user: UserRead | null, offer: Offer): boolean {
   if (!user) return false;
-  if (user.type_profil === 'admin') return true;
+  if (user.type_profil === 'admin' || user.type_profil === 'moderateur') return true;
   return user.type_profil === 'partenaire' && offer.created_by === user.id_utilisateur;
 }
 

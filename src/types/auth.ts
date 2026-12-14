@@ -1,4 +1,4 @@
-export type TypeProfil = 'usager' | 'chauffeur' | 'partenaire' | 'admin';
+export type TypeProfil = 'usager' | 'chauffeur' | 'partenaire' | 'moderateur' | 'admin';
 
 export interface UsagerProfile {
   statut_prioritaire: boolean;
@@ -46,4 +46,70 @@ export interface TokenResponse {
   token_type: string;
   expires_in: number;
   user: UserRead;
+}
+
+export type OAuthProviderId = 'google' | 'indeed' | 'france_identite' | 'linkedin';
+
+export interface OAuthProviderInfo {
+  id: OAuthProviderId;
+  label: string;
+  configured: boolean;
+  required_env_vars: string[];
+  availability_note?: string | null;
+}
+
+export interface OAuthAuthorizeResponse {
+  provider: OAuthProviderId;
+  authorization_url: string;
+}
+
+export type RoleDemande = 'chauffeur' | 'partenaire';
+export type StatutRoleRequest = 'en_attente' | 'approuvee' | 'refusee';
+
+export interface RoleRequestRead {
+  id_demande: number;
+  id_utilisateur: number;
+  nom_utilisateur: string;
+  email_utilisateur: string;
+  role_actuel: TypeProfil;
+  role_souhaite: RoleDemande;
+  motivation: string;
+  offre_proposee: string;
+  structure_nom?: string | null;
+  telephone_contact?: string | null;
+  statut: StatutRoleRequest;
+  commentaire_moderation?: string | null;
+  date_creation: string;
+  date_decision?: string | null;
+}
+
+export interface CreateRoleRequestDTO {
+  role_souhaite: RoleDemande;
+  motivation: string;
+  offre_proposee: string;
+  structure_nom?: string;
+  telephone_contact?: string;
+}
+
+export interface RoleRequestDecisionDTO {
+  statut: 'approuvee' | 'refusee';
+  commentaire_moderation?: string;
+}
+
+export interface UserProfileUpdateDTO {
+  nom?: string;
+  prenom?: string;
+  telephone?: string | null;
+  commune_residence?: string | null;
+}
+
+export interface UserDataExport {
+  exported_at: string;
+  legal_basis_notice: string;
+  profile: UserRead;
+  demarches: Array<Record<string, unknown>>;
+  favoris: Array<Record<string, unknown>>;
+  role_requests: Array<Record<string, unknown>>;
+  points_proposes: Array<Record<string, unknown>>;
+  live_tracking_policy: string;
 }

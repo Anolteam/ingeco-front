@@ -15,8 +15,11 @@ import type {
   Itineraire,
   PointMobilite,
   PointMobiliteFilters,
+  PointModerationDecisionDTO,
   PositionChauffeurUpdateDTO,
+  ProposePointMobiliteDTO,
   StatutActiviteChauffeur,
+  StatutValidationPoint,
   TrajetFilters,
   TrajetReservation,
   TrajetSuiviLive,
@@ -79,6 +82,62 @@ export const mobiliteService = {
       body: JSON.stringify(data),
     });
     return res.data;
+  },
+
+  async proposePoint(data: ProposePointMobiliteDTO, token: string): Promise<PointMobilite> {
+    const res = await apiClient<ApiResponse<PointMobilite>>('/mobilite/points/propositions', {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify(data),
+    });
+    return res.data;
+  },
+
+  async getMyProposedPoints(token: string): Promise<PointMobilite[]> {
+    const res = await apiClient<ApiResponse<PointMobilite[]>>(
+      '/mobilite/points/mes-propositions',
+      {
+        headers: authHeaders(token),
+      },
+    );
+    return res.data;
+  },
+
+  async getPointsForModeration(
+    token: string,
+    statut?: StatutValidationPoint,
+  ): Promise<PointMobilite[]> {
+    const query = statut ? `?statut=${encodeURIComponent(statut)}` : '';
+    const res = await apiClient<ApiResponse<PointMobilite[]>>(
+      `/mobilite/points/moderation${query}`,
+      {
+        headers: authHeaders(token),
+      },
+    );
+    return res.data;
+  },
+
+  async moderatePoint(
+    pointId: number,
+    decision: PointModerationDecisionDTO,
+    token: string,
+  ): Promise<PointMobilite> {
+    const res = await apiClient<ApiResponse<PointMobilite>>(
+      `/mobilite/points/${pointId}/moderation`,
+      {
+        method: 'PATCH',
+        headers: authHeaders(token),
+        body: JSON.stringify(decision),
+      },
+    );
+    return res.data;
+  },
+
+  async deletePoint(pointId: number, token: string): Promise<void> {
+    await apiClient<ApiResponse<null>>(`/mobilite/points/${pointId}`, {
+      method: 'DELETE',
+      headers: authHeaders(token),
+    });
   },
 
   async getDispositifs(filters?: DispositifMobiliteFilters): Promise<DispositifMobilite[]> {
