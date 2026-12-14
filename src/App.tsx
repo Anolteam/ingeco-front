@@ -178,9 +178,6 @@ export function App() {
           activeService={activeService}
           onSelectService={setActiveService}
           onNavigateTab={selectTab}
-          userLocation={userLocation.position}
-          points={mobiliteCatalog.points}
-          onLocateUser={() => void userLocation.locate()}
           onOpenProfileOrAuth={() => {
             if (user) {
               setActiveView('profil');

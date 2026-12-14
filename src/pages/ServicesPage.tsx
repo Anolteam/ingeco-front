@@ -1,13 +1,10 @@
 import { BackCircleButton, Card } from '../components/ui';
 import type { PrimaryTabId, ServiceSubId } from '../components/layout/navigation';
-import { DepannageView } from '../components/services/DepannageView';
-import { EntrepreneuriatView } from '../components/services/EntrepreneuriatView';
 import { FormationView } from '../components/services/FormationView';
 import { JeunesseView } from '../components/services/JeunesseView';
 import { NumeriqueView } from '../components/services/NumeriqueView';
 import { SPACES_CATALOG } from '../components/services/spacesCatalog';
 import type { TypeDemarche } from '../types/demarche';
-import type { PointMobilite, UserGeoPosition } from '../types/mobilite';
 
 export interface ServicesPageProps {
   activeService: ServiceSubId | null;
@@ -19,9 +16,6 @@ export interface ServicesPageProps {
     labelLocal: string,
     referenceId?: number,
   ) => Promise<void>;
-  userLocation?: UserGeoPosition | null;
-  points?: PointMobilite[];
-  onLocateUser?: () => void;
 }
 
 export function ServicesPage({
@@ -30,9 +24,6 @@ export function ServicesPage({
   onNavigateTab,
   onOpenProfileOrAuth,
   onSubmitDemarche,
-  userLocation = null,
-  points = [],
-  onLocateUser,
 }: ServicesPageProps) {
   if (activeService) {
     const activeSpace = SPACES_CATALOG.find((space) => space.serviceId === activeService);
@@ -63,17 +54,6 @@ export function ServicesPage({
         {activeService === 'formation' && <FormationView onSubmitDemarche={onSubmitDemarche} />}
         {activeService === 'jeunesse' && <JeunesseView onSubmitDemarche={onSubmitDemarche} />}
         {activeService === 'numerique' && <NumeriqueView onSubmitDemarche={onSubmitDemarche} />}
-        {activeService === 'depannage' && (
-          <DepannageView
-            onSubmitDemarche={onSubmitDemarche}
-            userLocation={userLocation}
-            points={points}
-            onLocateUser={onLocateUser}
-          />
-        )}
-        {activeService === 'entrepreneuriat' && (
-          <EntrepreneuriatView onSubmitDemarche={onSubmitDemarche} />
-        )}
       </section>
     );
   }
